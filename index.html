@@ -647,6 +647,18 @@
         </form>
       </section>
 
+      <section class="card" aria-labelledby="ranking-import-heading">
+        <h2 id="ranking-import-heading">Загрузка результатов из Excel</h2>
+        <p class="form-hint">Укажите по одному результату в строке. Фамилия, имя и класс должны совпадать со школьной базой. Если есть тёзки в одном классе, укажите отчество.</p>
+        <p class="form-hint">Уровни: школьный, районный, городской, республиканский, международный. Пример результата: «1 место». Дата: ДД.ММ.ГГГГ.</p>
+        <div class="action-group school-upload-row">
+          <button type="button" class="secondary-button" id="download-ranking-template">Скачать шаблон Excel</button>
+          <input type="file" id="ranking-excel-file" aria-label="Файл Excel с результатами" accept=".xlsx,.xls">
+          <button type="button" id="upload-ranking-excel">Загрузить результаты</button>
+        </div>
+        <p id="ranking-import-message" class="form-message" role="status"></p>
+      </section>
+
       <section class="card">
         <div class="achievement-list-header">
           <h2>Результаты мероприятий</h2>
@@ -679,7 +691,7 @@
     <script src="class-name.js?v=1"></script>
     <script src="admin-i18n.js?v=13"></script>
     <script src="ayna-ui.js?v=2"></script>
-    <script src="script.js?v=107"></script>
+    <script src="script.js?v=108"></script>
     <script src="top-table-scroll.js?v=1"></script>
   </body>
 </html>

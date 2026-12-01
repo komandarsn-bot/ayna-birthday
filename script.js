@@ -2429,6 +2429,135 @@ function bindSchoolImportTemplate(buttonId, sheetName, columns, message) {
 bindSchoolImportTemplate("download-students-template", "Ученики", ["Класс", "Дата рождения"], studentsUploadMessage);
 bindSchoolImportTemplate("download-teachers-template", "Учителя", ["Должность", "Дата рождения", "Пол"], teachersUploadMessage);
 
+const rankingImportMessage = document.querySelector("#ranking-import-message");
+const rankingExcelFile = document.querySelector("#ranking-excel-file");
+const uploadRankingExcel = document.querySelector("#upload-ranking-excel");
+const rankingImportColumns = ["Класс", "Наименование мероприятия", "Уровень мероприятия", "Место / результат", "Дата мероприятия"];
+bindSchoolImportTemplate("download-ranking-template", "Результаты рейтинга", rankingImportColumns, rankingImportMessage);
+
+function rankingImportKey(value) {
+  return String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ru");
+}
+
+function isRankingImportDate(value) {
+  const date = new Date(value + "T00:00:00Z");
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(date.getTime())
+    && date.toISOString().slice(0, 10) === value;
+}
+
+function rankingResultKey(row) {
+  return JSON.stringify([row.student_id, rankingImportKey(row.event_name), rankingImportKey(row.event_stage),
+    rankingImportKey(row.result), row.event_date]);
+}
+
+async function getRankingImportReferenceRows(table, columns, userId) {
+  const rows = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseClient.from(table).select(columns)
+      .eq("user_id", userId).order("id").range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+}
+
+uploadRankingExcel.addEventListener("click", async function () {
+  const file = rankingExcelFile.files[0];
+  if (!file) {
+    rankingImportMessage.textContent = "Выберите Excel-файл с результатами";
+    return;
+  }
+  uploadRankingExcel.disabled = true;
+  rankingImportMessage.textContent = "Проверяем строки Excel…";
+  try {
+    const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    if (!sheet?.["!ref"]) throw new Error("В файле нет данных");
+    const grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", blankrows: true });
+    const headers = grid.shift().map(rankingImportKey);
+    if (["Фамилия", "Имя", ...rankingImportColumns].some(name => !headers.includes(rankingImportKey(name)))) {
+      throw new Error("Не найдены обязательные столбцы. Используйте шаблон из этого раздела.");
+    }
+    const userId = await getCurrentUserId(rankingImportMessage);
+    if (!userId) return;
+    const [students, events, previous] = await Promise.all([
+      getRankingImportReferenceRows("students", "id,last_name,first_name,middle_name,class_name", userId),
+      getRankingImportReferenceRows("achievement_events", "id,name", userId),
+      getRankingImportReferenceRows("achievements", "id,student_id,event_name,event_stage,result,event_date", userId)
+    ]);
+    const eventsByName = new Map(events.map(event => [rankingImportKey(event.name), event]));
+    const keys = new Set(previous.map(rankingResultKey));
+    const missingEvents = new Map();
+    const records = [];
+    const problems = [];
+    let skipped = 0;
+    grid.forEach(function (cells, index) {
+      if (!cells.some(value => rankingImportKey(value))) return;
+      const row = Object.fromEntries(headers.map((header, col) => [header, cells[col]]));
+      const studentClass = AynaClass.normalize(excelText(row, "Класс"));
+      const middleName = rankingImportKey(excelText(row, "Отчество"));
+      const matches = students.filter(student => rankingImportKey(student.last_name) === rankingImportKey(excelText(row, "Фамилия"))
+        && rankingImportKey(student.first_name) === rankingImportKey(excelText(row, "Имя"))
+        && AynaClass.normalize(student.class_name) === studentClass
+        && (!middleName || rankingImportKey(student.middle_name) === middleName));
+      const eventName = excelText(row, "Наименование мероприятия");
+      const level = achievementScopeOrder.find(value => rankingImportKey(value) === rankingImportKey(excelText(row, "Уровень мероприятия")));
+      const result = excelText(row, "Место / результат");
+      const date = excelDate(row, "Дата мероприятия");
+      const issue = matches.length !== 1 ? (matches.length ? "совпало несколько учеников" : "ученик не найден")
+        : !eventName || eventName.length > 300 ? "проверьте название мероприятия"
+        : !level ? "неизвестный уровень мероприятия"
+        : !result || result.length > 120 ? "проверьте место или результат"
+        : !isRankingImportDate(date) ? "некорректная дата" : "";
+      if (issue) {
+        problems.push(`Строка ${index + 2}: ${issue}`);
+        return;
+      }
+      const student = matches[0];
+      const eventKey = rankingImportKey(eventName);
+      const canonicalName = eventsByName.get(eventKey)?.name || missingEvents.get(eventKey) || eventName;
+      const record = {
+        user_id: userId, student_id: student.id, last_name: student.last_name, first_name: student.first_name,
+        class_name: studentClass, event_name: canonicalName, achievement_level: level, event_stage: level,
+        result, event_date: date, event_end_date: date
+      };
+      const key = rankingResultKey(record);
+      if (keys.has(key)) {
+        skipped++;
+        return;
+      }
+      keys.add(key);
+      if (!eventsByName.has(eventKey)) missingEvents.set(eventKey, canonicalName);
+      records.push(record);
+    });
+    if (problems.length) {
+      throw new Error(problems.slice(0, 8).join(". ") + (problems.length > 8 ? `. Всего ошибок: ${problems.length}` : ""));
+    }
+    if (!records.length) throw new Error(skipped ? "Все результаты из файла уже есть в рейтинге" : "В файле нет заполненных строк");
+    if (missingEvents.size) {
+      const { data, error } = await supabaseClient.from("achievement_events")
+        .upsert([...missingEvents.values()].map(name => ({ user_id: userId, name })), { onConflict: "user_id,name" })
+        .select("id,name");
+      if (error) throw error;
+      data.forEach(event => eventsByName.set(rankingImportKey(event.name), event));
+    }
+    const { error } = await supabaseClient.from("achievements").insert(records.map(record => ({
+      ...record, event_id: eventsByName.get(rankingImportKey(record.event_name)).id
+    })));
+    if (error) throw error;
+    rankingExcelFile.value = "";
+    rankingImportMessage.textContent = `Загружено результатов: ${records.length}.` + (skipped ? ` Пропущено дублей: ${skipped}.` : "");
+    loadAchievements();
+    loadAchievementEvents();
+    syncAchievementExportIfReady();
+  } catch (error) {
+    rankingImportMessage.textContent = "Импорт не выполнен. " + error.message;
+  } finally {
+    uploadRankingExcel.disabled = false;
+  }
+});
+
 async function uploadSchoolPeople(options) {
   const file = options.fileInput.files[0];
   if (!file) {
