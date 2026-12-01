@@ -135,7 +135,7 @@ function renderTvLogoSetting() {
 }
 
 function isAchievementFieldEnabled(name) {
-  return achievementFieldSettings[name] !== false;
+  return ["stage", "result", "points", "dates"].includes(name);
 }
 
 function applyAchievementFieldSettings() {
@@ -390,18 +390,7 @@ const achievementScopeOrder = [
 ];
 
 function syncAchievementStageOptions() {
-  const levelRank = achievementScopeOrder.indexOf(achievementLevel.value);
-  achievementStage.disabled = levelRank < 0;
-  achievementStage.options[0].textContent = levelRank < 0
-    ? "Сначала выберите уровень"
-    : "Не выбрано";
-
-  Array.from(achievementStage.options).forEach(function (option) {
-    if (!option.value) return;
-    option.disabled = achievementScopeOrder.indexOf(option.value) > levelRank;
-  });
-
-  if (achievementStage.selectedOptions[0]?.disabled) achievementStage.value = "";
+  achievementStage.disabled = false;
 }
 
 function achievementResultCategory(value) {
@@ -1077,8 +1066,7 @@ function organizeSettingsSections() {
   pages.className = "settings-pages";
   const groups = [
     ["Общие", [".screen-access-row", ".tv-logo-manager", ".school-schedule-manager", ".school-base-manager"]],
-    ["Достижения", [".achievement-fields-manager", ".achievement-upload-card:not(#achievement-export-panel)", ".scoring-manager", "#achievement-export-panel"]],
-    ["Рейтинг", [".tv-ranking-visibility-manager", ".tv-ranking-manager", ".tv-class-shifts-manager", ".tv-quarter-manager"]],
+    ["Рейтинг", [".achievement-upload-card:not(#achievement-export-panel)", ".scoring-manager", "#achievement-export-panel", ".tv-ranking-visibility-manager", ".tv-ranking-manager", ".tv-class-shifts-manager", ".tv-quarter-manager"]],
     ["Публикации", [".tv-publications-manager"]],
     ["Дни рождения", [".tv-birthdays-manager"]]
   ];
@@ -3267,24 +3255,13 @@ async function addLocationReference(reference, name, button) {
 const achievementColumns = [
   ["last_name", "Фамилия"],
   ["first_name", "Имя"],
+  ["middle_name", "Отчество"],
   ["class_name", "Класс"],
   ["event_name", "Наименование мероприятия"],
-  ["order_reference", "Приказ"],
-  ["cost", "Стоимость, ₸"],
-  ["subject", "Предмет"],
-  ["achievement_level", "Уровень"],
-  ["event_stage", "Этап"],
-  ["project_name", "Вид достижения"],
-  ["academic_type", "Academic / Non Academic"],
-  ["event_format", "Формат"],
+  ["event_stage", "Уровень мероприятия"],
   ["result", "Место / результат"],
-  ["supervisor_name", "ФИО руководителя"],
-  ["organizers", "Организаторы"],
-  ["event_date", "Начало"],
-  ["event_end_date", "Окончание"],
-  ["link_url", "Ссылка"],
-  ["country", "Страна"],
-  ["city", "Город"]
+  ["event_date", "Дата мероприятия"],
+  ["event_end_date", "Дата окончания"]
 ];
 
 const achievementExportDatabaseName = "ayna-achievement-export";
@@ -3372,11 +3349,11 @@ async function ensureAchievementExportDirectory() {
 async function getAchievementExportRows() {
   const { data, error } = await supabaseClient
     .from("achievements")
-    .select("*")
+    .select("*,student:students(middle_name)")
     .order("event_date", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return data || [];
+  return (data || []).map(item => ({ ...item, middle_name: item.student?.middle_name }));
 }
 
 async function writeAchievementsExcel(directory) {
@@ -3396,19 +3373,19 @@ async function writeAchievementsExcel(directory) {
     return { wch: Math.min(Math.max(longest + 2, 12), 42) };
   });
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Достижения");
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Результаты рейтинга");
   const content = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
   const now = new Date();
   const twoDigits = value => String(value).padStart(2, "0");
   const nowTimestamp = now.getTime();
   let createdNewFile = false;
   if (
-    !achievementExportFileName ||
+    !achievementExportFileName.startsWith("Результаты рейтинга ") ||
     !lastAchievementExportAt ||
     nowTimestamp - lastAchievementExportAt > achievementExportSessionInterval
   ) {
     createdNewFile = true;
-    achievementExportFileName = "База достижений " +
+    achievementExportFileName = "Результаты рейтинга " +
       twoDigits(now.getDate()) + "-" +
       twoDigits(now.getMonth() + 1) + "-" +
       now.getFullYear() + " " +
@@ -3562,7 +3539,7 @@ function fillAchievementForm(achievement) {
 
 function stopAchievementEditing() {
   editingAchievementId = null;
-  saveAchievementButton.textContent = "Сохранить достижение";
+  saveAchievementButton.textContent = "Сохранить результат";
   cancelAchievementEditButton.hidden = true;
 }
 
@@ -3635,7 +3612,7 @@ function getVisibleAchievements() {
 function renderAchievementsTable() {
   const achievements = getVisibleAchievements();
   if (!loadedAchievements.length) {
-    achievementsList.textContent = "Достижений пока нет";
+    achievementsList.textContent = "Результатов пока нет";
     return;
   }
   if (!achievements.length) {
@@ -3711,7 +3688,7 @@ function renderAchievementsTable() {
     deleteButton.className = "delete-button compact-button";
     deleteButton.textContent = "Удалить";
     deleteButton.addEventListener("click", async function () {
-      if (!(await AynaUI.confirm("Удалить это достижение?", { danger: true }))) return;
+      if (!(await AynaUI.confirm("Удалить этот результат из рейтинга?", { danger: true }))) return;
       deleteButton.disabled = true;
       const { error: deleteError } = await supabaseClient
         .from("achievements")
@@ -3741,14 +3718,18 @@ async function loadAchievements() {
   achievementsList.textContent = "Загрузка...";
   const { data, error } = await supabaseClient
     .from("achievements")
-    .select("*")
+    .select("*,student:students(middle_name)")
     .order("event_date", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
   if (error) {
     achievementsList.textContent = "Ошибка: " + error.message;
     return;
   }
-  loadedAchievements = (data || []).map(item => ({ ...item, class_name: AynaClass.normalize(item.class_name) }));
+  loadedAchievements = (data || []).map(item => ({
+    ...item,
+    middle_name: item.student?.middle_name,
+    class_name: AynaClass.normalize(item.class_name)
+  }));
   refreshAchievementFilterOptions();
   renderAchievementsTable();
 }
@@ -3901,18 +3882,9 @@ achievementForm.addEventListener("submit", async function (event) {
     return;
   }
 
-  try {
-    // Открываем системный выбор папки до первого await обработчика: браузеру
-    // требуется активное пользовательское нажатие для showDirectoryPicker().
-    const directory = await ensureAchievementExportDirectory();
-    achievementExportPanel.classList.remove("needs-attention");
-    achievementExportMessage.textContent = "";
-    achievementExportSummary.textContent = directory.name;
-    finishAchievementsButton.textContent = "Изменить папку";
-  } catch (error) {
-    achievementMessage.textContent = error.name === "AbortError"
-      ? "Выбор папки отменён. Достижение не сохранено."
-      : "Не удалось выбрать папку: " + error.message + ". Достижение не сохранено.";
+  if (!selectedAchievementResult) {
+    achievementMessage.textContent = "Выберите место или результат из списка";
+    achievementResult.focus();
     return;
   }
 
@@ -3935,7 +3907,7 @@ achievementForm.addEventListener("submit", async function (event) {
     order_reference: isAchievementFieldEnabled("order") && selectedAchievementOrder ? selectedAchievementOrder.name : null,
     cost: costValue === "" ? null : Number(costValue),
     subject: isAchievementFieldEnabled("subject") && selectedAchievementSubject ? selectedAchievementSubject.name : null,
-    achievement_level: isAchievementFieldEnabled("level") ? achievementValue("#achievement-level") : null,
+    achievement_level: achievementValue("#achievement-stage"),
     event_stage: isAchievementFieldEnabled("stage") ? achievementValue("#achievement-stage") : null,
     project_name: isAchievementFieldEnabled("type") && selectedAchievementType ? selectedAchievementType.name : null,
     academic_type: isAchievementFieldEnabled("academic") ? achievementValue("#achievement-academic-type") : null,
@@ -3952,6 +3924,11 @@ achievementForm.addEventListener("submit", async function (event) {
   };
 
   const wasEditing = Boolean(editingAchievementId);
+  if (wasEditing) {
+    for (const field of ["subject_id", "order_reference", "cost", "subject", "project_name", "academic_type", "event_format", "supervisor_name", "organizers", "link_url", "country", "city"]) {
+      delete achievement[field];
+    }
+  }
   let possibleDuplicates;
   let duplicateCheckError;
   try {
@@ -4040,7 +4017,7 @@ achievementForm.addEventListener("submit", async function (event) {
   stopAchievementEditing();
   loadAchievements();
   const exportResult = await syncAchievementExportIfReady();
-  const savedText = wasEditing ? "Изменения сохранены." : "Достижение сохранено.";
+  const savedText = wasEditing ? "Изменения сохранены." : "Результат сохранён.";
   if (exportResult.status === "saved") {
     achievementMessage.textContent = exportResult.createdNewFile
       ? savedText + " Создан новый Excel-файл: " + exportResult.fileName

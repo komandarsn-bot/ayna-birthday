@@ -72,7 +72,7 @@
     </section>
 
     <div class="admin-tabs" role="tablist" aria-label="Разделы личного кабинета">
-      <button type="button" id="achievements-tab" role="tab" aria-selected="false" aria-controls="achievements-panel">Достижения</button>
+      <button type="button" id="achievements-tab" role="tab" aria-selected="false" aria-controls="achievements-panel">Рейтинг учеников</button>
       <button type="button" id="publications-tab" role="tab" aria-selected="false" aria-controls="publications-panel" tabindex="-1">Публикации</button>
       <button type="button" id="birthdays-tab" role="tab" aria-selected="false" aria-controls="birthdays-panel" tabindex="-1">Дни рождения</button>
       <button type="button" id="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel" tabindex="-1">Настройки</button>
@@ -158,7 +158,7 @@
       <span class="tv-auto-save-status" id="tv-ranking-save-status" role="status" aria-live="polite"></span>
     </div>
 
-    <details class="card settings-manager achievement-reference-manager achievement-fields-manager">
+    <details class="card settings-manager achievement-reference-manager achievement-fields-manager" hidden>
       <summary class="achievement-reference-summary">
         <span><strong>Поля достижений</strong></span>
         <span class="reference-summary-action" aria-hidden="true"><span class="reference-open-label">Настроить</span><span class="reference-close-label">Скрыть</span></span>
@@ -403,7 +403,7 @@
       <details id="achievement-export-details" class="achievement-reference-manager">
         <summary class="achievement-reference-summary">
           <span>
-            <strong>Сохранение достижений в Excel</strong>
+            <strong>Сохранение результатов рейтинга в Excel</strong>
           </span>
           <span class="reference-summary-action" aria-hidden="true">
             <span class="reference-open-label">Настроить</span>
@@ -509,6 +509,7 @@
 
     <div id="achievements-panel" role="tabpanel" aria-labelledby="achievements-tab" hidden>
       <section class="card">
+        <h2>Добавить результат</h2>
         <form id="achievement-form" class="achievement-form">
           <div class="achievement-student-row">
             <label><span class="required-caption">Фамилия</span>
@@ -561,9 +562,9 @@
               <option value="Школьный">Школьный</option>
             </select>
           </label>
-          <label class="half-field" data-achievement-field="stage"><span>Этап</span>
-            <select id="achievement-stage" disabled>
-              <option value="">Сначала выберите уровень</option>
+          <label class="half-field" data-achievement-field="stage"><span>Уровень мероприятия</span>
+            <select id="achievement-stage" required>
+              <option value="">Выберите уровень</option>
               <option value="Международный">Международный</option>
               <option value="Республиканский">Республиканский</option>
               <option value="Городской">Городской</option>
@@ -590,7 +591,7 @@
               <span id="achievement-results" class="student-suggestion-menu" role="listbox" hidden></span>
             </span>
           </label>
-          <label class="half-field achievement-points-field" data-achievement-field="points"><span>Баллы за достижение</span>
+          <label class="half-field achievement-points-field" data-achievement-field="points"><span>Баллы за результат</span>
             <span class="achievement-points-control">
               <input type="number" id="achievement-points" min="0" max="1000" step="1" inputmode="numeric" readonly>
               <button type="button" id="edit-achievement-points" class="secondary-button">Редактировать</button>
@@ -631,14 +632,14 @@
           </label>
           <fieldset class="achievement-date-range wide-field" data-achievement-field="dates">
             <legend>Период проведения</legend>
-            <label><span>Начало</span><input type="date" id="achievement-date"></label>
+            <label><span>Дата мероприятия</span><input type="date" id="achievement-date" required></label>
             <label><span>Окончание</span><input type="date" id="achievement-end-date"></label>
           </fieldset>
           <div class="achievement-group-divider wide-field" data-achievement-divider="link" aria-hidden="true"></div>
           <label data-achievement-field="link">Ссылка<input type="url" id="achievement-link"></label>
 
           <div class="achievement-form-actions wide-field">
-            <button type="submit" id="save-achievement-button">Сохранить достижение</button>
+            <button type="submit" id="save-achievement-button">Сохранить результат</button>
             <button type="button" id="copy-last-achievement-button" class="secondary-button">Заполнить из последней записи</button>
             <button type="button" id="cancel-achievement-edit-button" class="secondary-button" hidden>Отменить редактирование</button>
             <p id="achievement-message" aria-live="polite"></p>
@@ -648,14 +649,14 @@
 
       <section class="card">
         <div class="achievement-list-header">
-          <h2>Сохранённые достижения</h2>
+          <h2>Результаты мероприятий</h2>
           <div class="achievement-list-actions">
-            <a class="button-link secondary-button" href="student-points.html" target="_blank">Баллы учеников</a>
+            <a class="button-link secondary-button" href="student-points.html" target="_blank">Открыть таблицу рейтинга</a>
             <a class="button-link secondary-button" href="achievements.html" target="_blank">Открыть на отдельной странице</a>
             <button type="button" id="load-achievements-button">Обновить список</button>
           </div>
         </div>
-        <div class="achievement-table-filters" aria-label="Фильтры достижений">
+        <div class="achievement-table-filters" aria-label="Фильтры результатов">
           <label class="achievement-search-filter">Поиск<input type="search" id="achievement-table-search"></label>
           <button type="button" id="reset-achievement-filters" class="secondary-button compact-button">Сбросить</button>
           <details class="achievement-all-filters">
@@ -676,9 +677,9 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="class-name.js?v=1"></script>
-    <script src="admin-i18n.js?v=12"></script>
+    <script src="admin-i18n.js?v=13"></script>
     <script src="ayna-ui.js?v=2"></script>
-    <script src="script.js?v=106"></script>
+    <script src="script.js?v=107"></script>
     <script src="top-table-scroll.js?v=1"></script>
   </body>
 </html>
