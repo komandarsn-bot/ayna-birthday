@@ -138,7 +138,6 @@ body {
 .birthday-database-group,
 .news-row,
 .achievement-student-row,
-.achievement-date-range,
 .achievement-table-filters {
   border-color: #d6e1de;
   background: #f9fbfa;
@@ -2340,22 +2339,6 @@ input[type="file"] {
   grid-column: 1 / -1;
 }
 
-.achievement-date-range {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.achievement-date-range legend {
-  margin-bottom: 7px;
-  padding: 0;
-  font-weight: 700;
-}
-
 .achievement-form-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2629,7 +2612,6 @@ input[type="file"] {
     box-shadow: none;
     backdrop-filter: none;
   }
-  .achievement-date-range { grid-template-columns: 1fr; }
   .achievement-event-actions { grid-template-columns: 1fr; }
   .achievement-reference-grid { grid-template-columns: 1fr; }
   .school-base-columns { grid-template-columns: 1fr; }

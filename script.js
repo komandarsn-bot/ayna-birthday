@@ -254,8 +254,7 @@ const achievementCity = document.querySelector("#achievement-city");
 const achievementCitiesMenu = document.querySelector("#achievement-cities");
 const achievementOrganizers = document.querySelector("#achievement-organizers");
 const achievementOrganizersMenu = document.querySelector("#achievement-organizers-list");
-const achievementStartDate = document.querySelector("#achievement-date");
-const achievementEndDate = document.querySelector("#achievement-end-date");
+const achievementDateInput = document.querySelector("#achievement-date");
 
 let achievementStudents = [];
 let selectedAchievementStudent = null;
@@ -314,7 +313,6 @@ function restoreAchievementFormDraft() {
     if (field) field.value = value;
   });
   syncAchievementStageOptions();
-  syncAchievementDateRange();
   chooseAchievementStudent();
   chooseAchievementEvent();
   chooseAchievementOrder();
@@ -432,20 +430,6 @@ editAchievementPointsButton.addEventListener("click", function () {
   }
 });
 syncAchievementStageOptions();
-
-function syncAchievementDateRange() {
-  achievementEndDate.min = achievementStartDate.value;
-  if (
-    achievementStartDate.value &&
-    achievementEndDate.value &&
-    achievementEndDate.value < achievementStartDate.value
-  ) {
-    achievementEndDate.value = achievementStartDate.value;
-  }
-}
-
-achievementStartDate.addEventListener("change", syncAchievementDateRange);
-syncAchievementDateRange();
 
 let editingNewsId = null;
 let editingNewsImagePaths = [];
@@ -2445,9 +2429,13 @@ function isRankingImportDate(value) {
     && date.toISOString().slice(0, 10) === value;
 }
 
+function getAchievementDate(achievement) {
+  return achievement.event_date || achievement.event_end_date || "";
+}
+
 function rankingResultKey(row) {
   return JSON.stringify([row.student_id, rankingImportKey(row.event_name), rankingImportKey(row.event_stage),
-    rankingImportKey(row.result), row.event_date]);
+    rankingImportKey(row.result), getAchievementDate(row)]);
 }
 
 async function getRankingImportReferenceRows(table, columns, userId) {
@@ -2484,7 +2472,7 @@ uploadRankingExcel.addEventListener("click", async function () {
     const [students, events, previous] = await Promise.all([
       getRankingImportReferenceRows("students", "id,last_name,first_name,middle_name,class_name", userId),
       getRankingImportReferenceRows("achievement_events", "id,name", userId),
-      getRankingImportReferenceRows("achievements", "id,student_id,event_name,event_stage,result,event_date", userId)
+      getRankingImportReferenceRows("achievements", "id,student_id,event_name,event_stage,result,event_date,event_end_date", userId)
     ]);
     const eventsByName = new Map(events.map(event => [rankingImportKey(event.name), event]));
     const keys = new Set(previous.map(rankingResultKey));
@@ -3389,8 +3377,7 @@ const achievementColumns = [
   ["event_name", "Наименование мероприятия"],
   ["event_stage", "Уровень мероприятия"],
   ["result", "Место / результат"],
-  ["event_date", "Дата мероприятия"],
-  ["event_end_date", "Дата окончания"]
+  ["event_date", "Дата мероприятия"]
 ];
 
 const achievementExportDatabaseName = "ayna-achievement-export";
@@ -3482,7 +3469,7 @@ async function getAchievementExportRows() {
     .order("event_date", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return (data || []).map(item => ({ ...item, middle_name: item.student?.middle_name }));
+  return (data || []).map(item => ({ ...item, event_date: getAchievementDate(item), middle_name: item.student?.middle_name }));
 }
 
 async function writeAchievementsExcel(directory) {
@@ -3601,7 +3588,7 @@ function formatAchievementCell(key, value) {
       maximumFractionDigits: 2
     }).format(value);
   }
-  if (key === "event_date" || key === "event_end_date") {
+  if (key === "event_date") {
     return new Date(value + "T00:00:00").toLocaleDateString("ru-RU");
   }
   if (key === "last_name" || key === "first_name" || key === "supervisor_name") {
@@ -3659,10 +3646,8 @@ function fillAchievementForm(achievement) {
   achievementCountry.value = achievement.country || "";
   achievementCityReference.selected = achievement.city ? { name: achievement.city } : null;
   achievementCity.value = achievement.city || "";
-  achievementStartDate.value = achievement.event_date || "";
-  achievementEndDate.value = achievement.event_end_date || achievement.event_date || "";
+  achievementDateInput.value = getAchievementDate(achievement);
   document.querySelector("#achievement-link").value = achievement.link_url || "";
-  syncAchievementDateRange();
   saveAchievementFormDraft();
 }
 
@@ -3680,9 +3665,10 @@ function refreshAchievementFilterOptions() {
   const selectedValues = new Map(
     Array.from(achievementColumnFilters.querySelectorAll("[data-key]"), control => [control.dataset.key, control.value])
   );
-  const controls = achievementColumns.filter(([key]) => key !== "link_url").map(function ([key, label]) {
+  const columns = [...achievementColumns.filter(([key]) => key !== "link_url"), ["event_end_date", "Период: по"]];
+  const controls = columns.map(function ([key, label]) {
     const wrapper = document.createElement("label");
-    wrapper.textContent = key === "event_date" ? "Период: с" : key === "event_end_date" ? "Период: по" : label;
+    wrapper.textContent = key === "event_date" ? "Период: с" : label;
     let control;
     if (key === "event_date" || key === "event_end_date") {
       control = document.createElement("input");
@@ -3856,6 +3842,7 @@ async function loadAchievements() {
   }
   loadedAchievements = (data || []).map(item => ({
     ...item,
+    event_date: getAchievementDate(item),
     middle_name: item.student?.middle_name,
     class_name: AynaClass.normalize(item.class_name)
   }));
@@ -3904,7 +3891,6 @@ cancelAchievementEditButton.addEventListener("click", function () {
   achievementForm.reset();
   achievementFormDraft = null;
   syncAchievementStageOptions();
-  syncAchievementDateRange();
   resetAchievementStudentSelection();
   achievementPointsManuallyEdited = false;
   achievementPoints.readOnly = true;
@@ -4000,17 +3986,6 @@ achievementForm.addEventListener("submit", async function (event) {
     showLocationSuggestions(achievementCityReference);
     return;
   }
-  if (
-    isAchievementFieldEnabled("dates") &&
-    achievementStartDate.value &&
-    achievementEndDate.value &&
-    achievementEndDate.value < achievementStartDate.value
-  ) {
-    achievementMessage.textContent = "Дата окончания не может быть раньше даты начала";
-    achievementEndDate.focus();
-    return;
-  }
-
   if (!selectedAchievementResult) {
     achievementMessage.textContent = "Выберите место или результат из списка";
     achievementResult.focus();
@@ -4024,6 +3999,7 @@ achievementForm.addEventListener("submit", async function (event) {
   }
 
   const costValue = isAchievementFieldEnabled("cost") ? document.querySelector("#achievement-cost").value : "";
+  const eventDate = isAchievementFieldEnabled("dates") ? achievementDateInput.value || null : null;
   const achievement = {
     user_id: sessionData.session.user.id,
     student_id: selectedAchievementStudent.id,
@@ -4045,8 +4021,8 @@ achievementForm.addEventListener("submit", async function (event) {
     manual_points: isAchievementFieldEnabled("points") && achievementPointsManuallyEdited ? Number(achievementPoints.value) : null,
     supervisor_name: [...new Set(supervisors)].join("; ") || null,
     organizers: isAchievementFieldEnabled("organizers") && achievementOrganizerReference.selected ? achievementOrganizerReference.selected.name : null,
-    event_date: isAchievementFieldEnabled("dates") ? achievementValue("#achievement-date") : null,
-    event_end_date: isAchievementFieldEnabled("dates") ? achievementValue("#achievement-end-date") : null,
+    event_date: eventDate,
+    event_end_date: eventDate,
     link_url: isAchievementFieldEnabled("link") ? achievementValue("#achievement-link") : null,
     country: isAchievementFieldEnabled("country") && achievementCountryReference.selected ? achievementCountryReference.selected.name : null,
     city: isAchievementFieldEnabled("city") && achievementCityReference.selected ? achievementCityReference.selected.name : null
@@ -4054,6 +4030,11 @@ achievementForm.addEventListener("submit", async function (event) {
 
   const wasEditing = Boolean(editingAchievementId);
   if (wasEditing) {
+    const original = loadedAchievements.find(item => item.id === editingAchievementId);
+    if (original && (eventDate || "") === getAchievementDate(original)) {
+      delete achievement.event_date;
+      delete achievement.event_end_date;
+    }
     for (const field of ["subject_id", "order_reference", "cost", "subject", "project_name", "academic_type", "event_format", "supervisor_name", "organizers", "link_url", "country", "city"]) {
       delete achievement[field];
     }
@@ -4080,8 +4061,7 @@ achievementForm.addEventListener("submit", async function (event) {
   const normalized = function (value) { return String(value || "").trim().toLocaleLowerCase("ru"); };
   const duplicate = (possibleDuplicates || []).find(function (item) {
     return String(item.id) !== String(editingAchievementId || "") &&
-      normalized(item.event_date) === normalized(achievement.event_date) &&
-      normalized(item.event_end_date) === normalized(achievement.event_end_date) &&
+      getAchievementDate(item) === (eventDate || "") &&
       normalized(item.result) === normalized(achievement.result) &&
       normalized(item.project_name) === normalized(achievement.project_name);
   });
@@ -4124,7 +4104,6 @@ achievementForm.addEventListener("submit", async function (event) {
   editAchievementPointsButton.textContent = "Редактировать";
   achievementFormDraft = null;
   syncAchievementStageOptions();
-  syncAchievementDateRange();
   resetAchievementStudentSelection();
   selectedAchievementEvent = null;
   closeSuggestionMenu(achievementEventName, achievementEventNames);
