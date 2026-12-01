@@ -1465,6 +1465,46 @@ input[type="file"] {
   align-items: stretch;
 }
 
+#achievements-panel .ranking-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+
+.ranking-import h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ranking-import .school-upload-row {
+  margin: 0;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ranking-import .school-upload-row input[type="file"] {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ranking-import .school-upload-row button,
+.ranking-import .school-upload-row input[type="file"] {
+  padding: 7px 10px;
+}
+
+.ranking-import .form-message {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.ranking-import .form-message:empty {
+  display: none;
+}
+
 .school-upload-row input {
   width: 100%;
 }

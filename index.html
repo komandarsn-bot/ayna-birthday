@@ -6,7 +6,7 @@
     <title>Панель управления - Ayna</title>
     <link rel="icon" href="ayna-favicon-v2.svg" type="image/svg+xml">
     <link rel="stylesheet" href="ayna-ui.css?v=2">
-    <link rel="stylesheet" href="style.css?v=133">
+    <link rel="stylesheet" href="style.css?v=134">
   </head>
 
   <body>
@@ -647,9 +647,8 @@
         </form>
       </section>
 
-      <section class="card" aria-labelledby="ranking-import-heading">
-        <h2 id="ranking-import-heading">Загрузка результатов из Excel</h2>
-        <p class="form-hint">Один результат на строку. Данные ученика — как в школьной базе.</p>
+      <section class="card ranking-import" aria-labelledby="ranking-import-heading">
+        <h2 id="ranking-import-heading">Импорт из Excel</h2>
         <div class="action-group school-upload-row">
           <button type="button" class="secondary-button" id="download-ranking-template">Скачать шаблон Excel</button>
           <input type="file" id="ranking-excel-file" aria-label="Файл Excel с результатами" accept=".xlsx,.xls">
