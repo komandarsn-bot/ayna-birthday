@@ -1053,7 +1053,7 @@ function organizeSettingsSections() {
   pages.className = "settings-pages";
   const groups = [
     ["Общие", [".screen-access-row", ".tv-logo-manager", ".school-schedule-manager", ".school-base-manager"]],
-    ["Рейтинг", [".google-ranking-manager", ".achievement-upload-card:not(#achievement-export-panel)", ".scoring-manager", "#achievement-export-panel", ".tv-ranking-visibility-manager", ".tv-ranking-manager", ".tv-class-shifts-manager", ".tv-quarter-manager"]],
+    ["Рейтинг", [".achievement-upload-card:not(#achievement-export-panel)", ".scoring-manager", "#achievement-export-panel", ".tv-ranking-visibility-manager", ".tv-ranking-manager", ".tv-class-shifts-manager", ".tv-quarter-manager"]],
     ["Публикации", [".tv-publications-manager"]],
     ["Дни рождения", [".tv-birthdays-manager"]]
   ];
@@ -2420,7 +2420,6 @@ const rankingImportMessage = document.querySelector("#ranking-import-message");
 const rankingExcelFile = document.querySelector("#ranking-excel-file");
 const uploadRankingExcel = document.querySelector("#upload-ranking-excel");
 const rankingImportColumns = ["Класс", "Наименование мероприятия", "Уровень мероприятия", "Место / результат", "Дата мероприятия"];
-bindSchoolImportTemplate("download-ranking-template", "Результаты рейтинга", rankingImportColumns, rankingImportMessage);
 
 function rankingImportKey(value) {
   return String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ru");
@@ -2467,9 +2466,8 @@ uploadRankingExcel.addEventListener("click", async function () {
     if (!sheet?.["!ref"]) throw new Error("В файле нет данных");
     const grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", blankrows: true });
     const headers = grid.shift().map(rankingImportKey);
-    if (["Фамилия", "Имя", ...rankingImportColumns].some(name => !headers.includes(rankingImportKey(name)))) {
-      throw new Error("Не найдены обязательные столбцы. Используйте шаблон из этого раздела.");
-    }
+    const missing = ["Фамилия", "Имя", ...rankingImportColumns].filter(name => !headers.includes(rankingImportKey(name)));
+    if (missing.length) throw new Error(`Не найдены обязательные столбцы «${missing.join("», «")}».`);
     const userId = await getCurrentUserId(rankingImportMessage);
     if (!userId) return;
     const [students, events, previous] = await Promise.all([

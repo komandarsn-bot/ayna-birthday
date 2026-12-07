@@ -89,29 +89,6 @@
       </div>
     </div>
 
-    <details class="card settings-manager achievement-reference-manager google-ranking-manager">
-      <summary class="achievement-reference-summary">
-        <span><strong>Достижения из Google Таблицы</strong></span>
-      </summary>
-      <div class="achievement-reference-content compact-reference-content">
-        <p class="form-hint">В каждой вкладке нужны ФИ, класс с литерой, направление, уровень, результат для платформы AYNA и даты начала и окончания проведения.</p>
-        <form id="google-ranking-form">
-          <label>Ссылка на Google Таблицу
-            <input type="url" id="google-ranking-url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off" spellcheck="false" disabled>
-          </label>
-          <div class="action-group">
-            <button type="submit" id="save-google-ranking-source" class="secondary-button" disabled>Сохранить ссылку</button>
-            <button type="button" id="refresh-google-ranking" disabled>Обновить достижения</button>
-          </div>
-        </form>
-        <p id="google-ranking-message" class="form-message" role="status"></p>
-        <section id="google-ranking-review" hidden>
-          <h4>Строки для проверки</h4>
-          <ul></ul>
-        </section>
-      </div>
-    </details>
-
     <details class="card settings-manager achievement-reference-manager tv-logo-manager">
       <summary class="achievement-reference-summary">
         <span><strong>Логотип ТВ-экрана</strong></span>
@@ -531,6 +508,25 @@
     </div>
 
     <div id="achievements-panel" role="tabpanel" aria-labelledby="achievements-tab" hidden>
+      <section class="card" aria-labelledby="google-ranking-heading">
+        <h2 id="google-ranking-heading">Достижения из Google Таблицы</h2>
+        <p class="form-hint">В каждой вкладке нужны ФИ, класс с литерой, направление, уровень, результат для платформы AYNA и даты начала и окончания проведения.</p>
+        <form id="google-ranking-form" class="achievement-form">
+          <label class="wide-field">Ссылка на Google Таблицу
+            <input type="url" id="google-ranking-url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off" spellcheck="false" disabled>
+          </label>
+          <div class="action-group wide-field">
+            <button type="button" id="refresh-google-ranking" disabled>Обновить достижения</button>
+            <button type="submit" id="save-google-ranking-source" class="secondary-button" disabled>Сохранить ссылку</button>
+            <a id="open-google-ranking-source" href="#" target="_blank" rel="noopener noreferrer" hidden>Открыть таблицу</a>
+          </div>
+        </form>
+        <p id="google-ranking-message" class="form-message" role="status"></p>
+        <details id="google-ranking-review" hidden>
+          <summary>Что не загрузилось</summary>
+          <ul></ul>
+        </details>
+      </section>
       <section class="card">
         <h2>Добавить результат</h2>
         <form id="achievement-form" class="achievement-form">
@@ -677,7 +673,6 @@
       <section class="card ranking-import" aria-labelledby="ranking-import-heading">
         <h2 id="ranking-import-heading">Импорт из Excel</h2>
         <div class="action-group school-upload-row">
-          <button type="button" class="secondary-button" id="download-ranking-template">Скачать шаблон Excel</button>
           <input type="file" id="ranking-excel-file" aria-label="Файл Excel с результатами" accept=".xlsx,.xls">
           <button type="button" id="upload-ranking-excel">Загрузить результаты</button>
         </div>
@@ -714,10 +709,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="class-name.js?v=1"></script>
-    <script src="admin-i18n.js?v=15"></script>
+    <script src="admin-i18n.js?v=16"></script>
     <script src="ayna-ui.js?v=2"></script>
-    <script src="google-ranking.js?v=2"></script>
-    <script src="script.js?v=111"></script>
+    <script src="google-ranking.js?v=3"></script>
+    <script src="script.js?v=112"></script>
     <script src="top-table-scroll.js?v=1"></script>
   </body>
 </html>

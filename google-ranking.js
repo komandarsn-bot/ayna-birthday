@@ -14,6 +14,7 @@ const AynaGoogleRanking = (function () {
 
   const clean = value => String(value ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ");
   const key = value => clean(value).toLocaleLowerCase("ru");
+  const spreadsheetUrl = id => `https://docs.google.com/spreadsheets/d/${id}/edit`;
   const kazakhLetters = { ә: "а", ғ: "г", қ: "к", ң: "н", ө: "о", ұ: "у", ү: "у", і: "и", i: "и", ё: "е" };
   const nameVariant = value => key(value).replace(/[әғқңөүұіiё]/gu, letter => kazakhLetters[letter]);
 
@@ -84,50 +85,65 @@ const AynaGoogleRanking = (function () {
     const allowed = new Map(["1 место", "2 место", "3 место", "Абсолютный чемпион", "Благодарственное письмо",
       "Почётная грамота", "Сертификат", ...awards].map(name => [key(name).replace(/ё/gu, "е"), name]));
     const records = [];
+    const recordLabels = [];
     const issues = [];
-    let tabCount = 0;
-    let emptyResults = 0;
+    let skippedRows = 0;
+    let skippedTabs = 0;
     for (const { title, rows } of sheets) {
       const scan = rows.slice(0, 15).map(headerColumns);
       const header = scan.findIndex(columns => Object.values(columns).every(index => index >= 0));
       if (header < 0) {
-        const candidate = scan.find(columns => columns.full >= 0 && columns.className >= 0);
-        if (candidate) {
-          const missing = Object.keys(headers).filter(name => candidate[name] < 0).map(name => headers[name][0]);
-          issues.push(`${title} — отсутствуют столбцы «${missing.join("», «")}»`);
-        }
+        if (!rows.some(row => row.some(value => clean(value)))) continue;
+        skippedTabs++;
+        const candidate = scan.find(columns => columns.full >= 0 && columns.className >= 0)
+          || scan.find(columns => Object.values(columns).filter(index => index >= 0).length >= 3);
+        const missing = candidate && Object.keys(headers).filter(name => candidate[name] < 0).map(name => headers[name][0]);
+        issues.push(missing
+          ? `Вкладка «${title}» пропущена. Нет столбцов «${missing.join("», «")}».`
+          : `Вкладка «${title}» пропущена. Не найдены заголовки для импорта достижений.`);
         continue;
       }
       const columns = scan[header];
-      tabCount++;
       for (let index = header + 1; index < rows.length; index++) {
         const row = rows[index];
         const text = field => clean(row[columns[field]]);
-        if (!row.some(value => clean(value))) continue;
-        const sourceAward = text("result");
-        if (!sourceAward) {
-          emptyResults++;
-          continue;
-        }
+        if (!Object.keys(headers).some(field => text(field))) continue;
         const className = normalizeClass(text("className"));
         const name = text("full");
+        const direction = text("direction");
+        const description = [name, className, direction].filter(Boolean).join(", ");
+        const label = `«${title}», строка ${index + 1}${description ? ` (${description})` : ""}`;
+        const sourceAward = text("result");
+        if (!sourceAward) {
+          skippedRows++;
+          issues.push(`${label} — не заполнен «Результат для платформы AYNA».`);
+          continue;
+        }
         const matches = names.get(`${className}|${key(name)}`) || nameVariants.get(`${className}|${nameVariant(name)}`) || [];
         const start = eventDate(row[columns.start]);
         const end = eventDate(row[columns.end]);
-        const direction = text("direction");
         const result = award(sourceAward, allowed);
         const level = levelByName.get(key(text("level")));
-        const issue = matches.length !== 1 ? (matches.length ? "найдено несколько учеников" : "ученик с таким именем и классом не найден")
-          : !direction || direction.length > 300 ? "проверьте направление"
-          : !level ? "неизвестный уровень мероприятия"
-          : !result || result.length > 120 ? "проверьте награду"
-          : !start || !end ? "проверьте даты начала и окончания"
-          : end < start ? "дата окончания раньше начала" : "";
-        if (issue) issues.push(`${title}, строка ${index + 1} — ${issue}`);
-        else records.push({ student_id: matches[0].id, direction, event_stage: level, result, event_date: start, event_end_date: end });
+        const reasons = [];
+        if (!name) reasons.push("не заполнен ФИ");
+        if (!className) reasons.push("не заполнен класс");
+        if (name && className && matches.length !== 1) reasons.push(matches.length ? "найдено несколько учеников" : "ученик с таким именем и классом не найден");
+        if (!direction || direction.length > 300) reasons.push("проверьте направление");
+        if (!level) reasons.push("проверьте уровень мероприятия");
+        if (!result || result.length > 120) reasons.push("проверьте награду");
+        if (!start) reasons.push("проверьте дату начала");
+        if (!end) reasons.push("проверьте дату окончания");
+        if (start && end && end < start) reasons.push("дата окончания раньше начала");
+        if (reasons.length) {
+          skippedRows++;
+          issues.push(`${label} — ${reasons.join(", ")}.`);
+          continue;
+        }
+        recordLabels.push(label);
+        records.push({ student_id: matches[0].id, direction, event_stage: level, result, event_date: start, event_end_date: end });
       }
     }
-    return { records, issues, tabCount, emptyResults };
+    return { records, recordLabels, issues, skippedRows, skippedTabs };
   }
 
   async function readWorkbook(blob) {
@@ -145,6 +161,7 @@ const AynaGoogleRanking = (function () {
     const input = document.querySelector("#google-ranking-url");
     const save = document.querySelector("#save-google-ranking-source");
     const refresh = document.querySelector("#refresh-google-ranking");
+    const sourceLink = document.querySelector("#open-google-ranking-source");
     const message = document.querySelector("#google-ranking-message");
     const review = document.querySelector("#google-ranking-review");
     const details = review.querySelector("ul");
@@ -160,14 +177,30 @@ const AynaGoogleRanking = (function () {
       refresh.disabled = input.disabled || !input.value.trim();
     }
 
+    function setSavedSource(id) {
+      savedId = id;
+      sourceLink.hidden = !id;
+      sourceLink.href = id ? spreadsheetUrl(id) : "#";
+    }
+
+    function renderReview(issues) {
+      details.replaceChildren();
+      for (const issue of issues) {
+        const item = document.createElement("li");
+        item.textContent = issue;
+        details.append(item);
+      }
+      review.hidden = !issues.length;
+      review.open = Boolean(issues.length);
+    }
+
     async function loadSource(userId) {
       const version = ++sessionVersion;
       owner = userId;
-      savedId = null;
+      setSavedSource(null);
       ready = busy = false;
       input.value = message.textContent = "";
-      review.hidden = true;
-      details.replaceChildren();
+      renderReview([]);
       updateControls();
       if (!userId) return;
       const { data, error } = await client.from("ranking_google_sources").select("spreadsheet_id").eq("user_id", userId).maybeSingle();
@@ -176,8 +209,8 @@ const AynaGoogleRanking = (function () {
         message.textContent = "Не удалось загрузить настройки Google Таблицы. Обновите страницу и попробуйте ещё раз.";
         return;
       }
-      savedId = data?.spreadsheet_id || null;
-      if (savedId) input.value = `https://docs.google.com/spreadsheets/d/${savedId}/edit`;
+      setSavedSource(data?.spreadsheet_id || null);
+      if (savedId) input.value = spreadsheetUrl(savedId);
       ready = true;
       updateControls();
     }
@@ -199,12 +232,11 @@ const AynaGoogleRanking = (function () {
       busy = true;
       updateControls();
       message.textContent = "";
-      review.hidden = true;
-      details.replaceChildren();
+      renderReview([]);
       try {
         if (id !== savedId) await saveSource(userId, id);
         if (version !== sessionVersion) return;
-        savedId = id;
+        setSavedSource(id);
         if (!importRows) {
           message.textContent = id ? "Ссылка сохранена." : "Ссылка удалена.";
           return;
@@ -223,26 +255,32 @@ const AynaGoogleRanking = (function () {
           readReferenceRows("achievement_results", "id,name", userId)
         ]);
         if (version !== sessionVersion) return;
-        const { records, issues, tabCount, emptyResults } = prepareRows(sheets, students, levels, awards.map(item => item.name), normalizeClass);
-        if (!tabCount && !issues.length) throw new Error(`Не найдены обязательные столбцы: ${Object.values(headers).map(aliases => aliases[0]).join(", ")}.`);
+        const { records, recordLabels, issues, skippedRows, skippedTabs } = prepareRows(sheets, students, levels, awards.map(item => item.name), normalizeClass);
+        if (!records.length && !issues.length) {
+          message.textContent = "В Google Таблице нет заполненных строк для импорта.";
+          return;
+        }
+        renderReview(issues);
         let output = { added: 0, duplicates: 0 };
         if (records.length) {
           message.textContent = "Сохраняем достижения…";
           const { data: result, error: saveError } = await client.rpc("add_ranking_achievements", { entries: records });
-          if (saveError) throw new Error("Не удалось сохранить достижения. Попробуйте ещё раз.");
+          if (version !== sessionVersion) return;
+          if (saveError) {
+            renderReview([...issues, ...recordLabels.map(label => `${label} — не удалось сохранить в базе Ayna.`)]);
+            message.textContent = "Не удалось сохранить достижения в Ayna. Проверьте строки ниже и попробуйте ещё раз.";
+            return;
+          }
           output = result;
         }
         if (version !== sessionVersion) return;
-        for (const issue of issues) {
-          const item = document.createElement("li");
-          item.textContent = issue;
-          details.append(item);
-        }
-        review.hidden = !issues.length;
-        message.textContent = `Добавлено: ${output.added}. Уже есть: ${output.duplicates}. Без награды: ${emptyResults}. На проверку: ${issues.length}.`;
+        message.textContent = `Добавлено: ${output.added}. Уже в рейтинге: ${output.duplicates}. Не загрузилось строк: ${skippedRows}.`
+          + (skippedTabs ? ` Пропущено вкладок: ${skippedTabs}.` : "");
         if (output.added) onImported();
       } catch (error) {
-        if (version === sessionVersion) message.textContent = error instanceof Error ? error.message : "Не удалось обновить достижения.";
+        if (version === sessionVersion) {
+          message.textContent = error instanceof Error ? `Обновление не выполнено. ${error.message}` : "Обновление не выполнено.";
+        }
       } finally {
         if (version === sessionVersion) {
           busy = false;
