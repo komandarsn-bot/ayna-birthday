@@ -1,7 +1,7 @@
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const columns = [
   ["last_name", "Фамилия"], ["first_name", "Имя"], ["class_name", "Класс"],
-  ["event_name", "Наименование мероприятия"], ["order_reference", "Приказ"],
+  ["event_name", "Наименование мероприятия"], ["direction", "Направление"], ["order_reference", "Приказ"],
   ["cost", "Стоимость, ₸"], ["subject", "Предмет"], ["achievement_level", "Уровень"],
   ["event_stage", "Этап"], ["project_name", "Вид достижения"],
   ["academic_type", "Academic / Non Academic"], ["event_format", "Формат"],
@@ -20,6 +20,7 @@ let referenceLists = {};
 let sortKey = "event_date";
 let sortDirection = "desc";
 const scopeOrder = ["Международный", "Республиканский", "Городской", "Районный", "Школьный"];
+const editableFields = ["direction", "achievement_level", "result", "event_date", "event_end_date"];
 
 function formatValue(key, value) {
   if (value === null || value === undefined || value === "") return "—";
@@ -84,20 +85,14 @@ function visibleRecords() {
 
 function makeEditControl(key, value) {
   let control;
-  const selectValues = {
-    achievement_level: scopeOrder,
-    event_stage: scopeOrder,
-    academic_type: ["ACADEMIC", "NON ACADEMIC"],
-    event_format: ["Офлайн", "Онлайн"]
-  };
-  if (selectValues[key]) {
+  if (key === "achievement_level") {
     control = document.createElement("select");
     control.append(new Option("Не выбрано", ""));
-    selectValues[key].forEach(option => control.append(new Option(option, option)));
+    scopeOrder.forEach(option => control.append(new Option(option, option)));
   } else {
     control = document.createElement("input");
-    control.type = key === "cost" ? "number" : key === "event_date" || key === "event_end_date" ? "date" : key === "link_url" ? "url" : "text";
-    if (key === "cost") { control.min = "0"; control.step = "0.01"; }
+    control.type = key === "event_date" || key === "event_end_date" ? "date" : "text";
+    if (key === "direction") control.maxLength = 300;
   }
   control.className = "inline-edit-control";
   control.dataset.key = key;
@@ -153,7 +148,9 @@ function startInlineEdit(row, item) {
   chooseStudent();
 
   columns.slice(3).forEach(([key], index) => {
-    const control = makeEditControl(key, item[key]);
+    if (!editableFields.includes(key)) return;
+    const value = key === "achievement_level" ? (item.achievement_level || item.event_stage) : item[key];
+    const control = makeEditControl(key, value);
     cells[index + 3].replaceChildren(control, ...(control.referenceListElement ? [control.referenceListElement] : []));
   });
   const actionsCell = cells[cells.length - 1];
@@ -173,29 +170,28 @@ function startInlineEdit(row, item) {
       first_name: selectedStudent.first_name,
       class_name: selectedStudent.class_name
     };
-    const requiredReferenceKeys = ["event_name", "project_name", "result", "supervisor_name", "organizers", "country", "city"];
-    let invalidReferenceControl = null;
-    row.querySelectorAll(".inline-edit-control[data-key]").forEach(control => {
-      const key = control.dataset.key;
-      if (key === "first_name" || key === "class_name") return;
-      if (referenceLists[key] && control.value) {
-        const match = referenceLists[key].find(reference => reference.name.toLocaleLowerCase("ru") === control.value.trim().toLocaleLowerCase("ru"));
-        if (!match) invalidReferenceControl = control;
-        if (key === "event_name" && match) update.event_id = match.id;
-        if (key === "subject" && match) update.subject_id = match.id;
-      }
-      if (referenceLists[key] && requiredReferenceKeys.includes(key) && !control.value) invalidReferenceControl = control;
-      update[key] = key === "cost" ? (control.value === "" ? null : Number(control.value)) : (control.value || null);
-    });
-    if (invalidReferenceControl) {
-      alert("Выберите значение из подсказок базы данных");
-      invalidReferenceControl.focus();
+    for (const key of editableFields) {
+      const control = row.querySelector(`[data-key="${key}"]`);
+      const value = control.value.trim().replace(/\s+/g, " ");
+      if (!value) { alert("Заполните направление, уровень, результат и даты"); control.focus(); return; }
+      update[key] = value;
+    }
+    const result = referenceLists.result.find(option => option.name.toLocaleLowerCase("ru") === update.result.toLocaleLowerCase("ru"));
+    if (!result && update.result !== item.result) {
+      alert("Выберите место или результат из списка");
+      row.querySelector('[data-key="result"]').focus();
       return;
     }
-    if (!update.subject) update.subject_id = null;
-    const levelRank = scopeOrder.indexOf(update.achievement_level);
-    const stageRank = scopeOrder.indexOf(update.event_stage);
-    if (stageRank > levelRank) { alert("Этап не может быть выше уровня мероприятия"); return; }
+    if (update.event_end_date < update.event_date) {
+      alert("Дата окончания не может быть раньше даты начала");
+      row.querySelector('[data-key="event_end_date"]').focus();
+      return;
+    }
+    update.result = result?.name || update.result;
+    update.event_stage = update.achievement_level;
+    if (item.direction && item.event_name === item.direction && !item.event_id) {
+      update.event_name = update.direction;
+    }
     saveButton.disabled = true;
     saveButton.textContent = "Сохраняем...";
     let error;
@@ -207,6 +203,7 @@ function startInlineEdit(row, item) {
       saveButton.disabled = false;
       saveButton.textContent = "Сохранить";
     }
+    if (error?.code === "23505") { alert("Такое достижение этого ученика уже сохранено"); return; }
     if (error) { alert("Ошибка: " + error.message); return; }
     AynaUI.notify("Изменения сохранены", "success");
     try { localStorage.setItem("ayna-achievements-updated", String(Date.now())); } catch (_error) {}
@@ -292,38 +289,21 @@ async function load() {
   tableWrap.textContent = "Загрузка данных…";
   const { data: sessionData } = await client.auth.getSession();
   if (!sessionData.session) { location.replace("index.html"); return; }
-  const [achievementsResult, studentsResult, eventsResult, ordersResult, subjectsResult, typesResult, resultsResult, teachersResult, organizersResult, countriesResult, citiesResult] = await Promise.all([
+  const [achievementsResult, studentsResult, resultsResult] = await Promise.all([
     client.from("achievements").select("*").order("event_date", { ascending: false }),
     client.from("students").select("id,last_name,first_name,class_name").order("last_name"),
-    client.from("achievement_events").select("id,name").order("name"),
-    client.from("achievement_orders").select("id,name").order("name"),
-    client.from("achievement_subjects").select("id,name").order("name"),
-    client.from("achievement_types").select("id,name").order("name"),
-    client.from("achievement_results").select("id,name").order("name"),
-    client.from("teachers").select("id,last_name,first_name").order("last_name"),
-    client.from("achievement_organizers").select("id,name").order("name"),
-    client.from("achievement_countries").select("id,name").order("name"),
-    client.from("achievement_cities").select("id,name").order("name")
+    client.from("achievement_results").select("id,name").order("name")
   ]);
   const { data, error } = achievementsResult;
   if (error) { tableWrap.textContent = "Ошибка: " + error.message; return; }
   if (studentsResult.error) { tableWrap.textContent = "Ошибка загрузки учеников: " + studentsResult.error.message; return; }
   records = (data || []).map(item => ({ ...item, class_name: AynaClass.normalize(item.class_name) }));
   students = (studentsResult.data || []).map(item => ({ ...item, class_name: AynaClass.normalize(item.class_name) }));
-  const referenceResults = [eventsResult, ordersResult, subjectsResult, typesResult, resultsResult, teachersResult, organizersResult, countriesResult, citiesResult];
-  const referenceError = referenceResults.find(result => result.error)?.error;
-  if (referenceError) { tableWrap.textContent = "Ошибка загрузки справочников: " + referenceError.message; return; }
-  referenceLists = {
-    event_name: eventsResult.data || [],
-    order_reference: ordersResult.data || [],
-    subject: subjectsResult.data || [],
-    project_name: typesResult.data || [],
-    result: resultsResult.data || [],
-    supervisor_name: (teachersResult.data || []).map(teacher => ({ id: teacher.id, name: teacher.last_name + " " + teacher.first_name })),
-    organizers: organizersResult.data || [],
-    country: countriesResult.data || [],
-    city: citiesResult.data || []
-  };
+  if (resultsResult.error) { tableWrap.textContent = "Ошибка загрузки результатов: " + resultsResult.error.message; return; }
+  const defaultResults = ["1 место", "2 место", "3 место", "Почётная грамота", "Абсолютный чемпион", "Сертификат", "Благодарственное письмо"];
+  const resultNames = new Map([...defaultResults.map(name => ({ name })), ...(resultsResult.data || [])]
+    .map(result => [result.name.toLocaleLowerCase("ru"), result]));
+  referenceLists = { result: [...resultNames.values()] };
   buildColumnFilters();
   render();
 }

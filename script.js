@@ -135,7 +135,7 @@ function renderTvLogoSetting() {
 }
 
 function isAchievementFieldEnabled(name) {
-  return ["stage", "result", "points", "dates"].includes(name);
+  return ["stage", "result", "dates"].includes(name);
 }
 
 function applyAchievementFieldSettings() {
@@ -255,6 +255,8 @@ const achievementCitiesMenu = document.querySelector("#achievement-cities");
 const achievementOrganizers = document.querySelector("#achievement-organizers");
 const achievementOrganizersMenu = document.querySelector("#achievement-organizers-list");
 const achievementDateInput = document.querySelector("#achievement-date");
+const achievementEndDateInput = document.querySelector("#achievement-end-date");
+const achievementDirection = document.querySelector("#achievement-direction");
 
 let achievementStudents = [];
 let selectedAchievementStudent = null;
@@ -3574,11 +3576,6 @@ finishAchievementsButton.addEventListener("click", async function () {
   }
 });
 
-function achievementValue(id) {
-  const value = document.querySelector(id).value.trim();
-  return value || null;
-}
-
 function formatAchievementCell(key, value) {
   if (value === null || value === undefined || value === "") return "—";
   if (key === "cost") {
@@ -3648,6 +3645,8 @@ function fillAchievementForm(achievement) {
   achievementCityReference.selected = achievement.city ? { name: achievement.city } : null;
   achievementCity.value = achievement.city || "";
   achievementDateInput.value = getAchievementDate(achievement);
+  achievementEndDateInput.value = achievement.event_end_date || "";
+  achievementDirection.value = achievement.direction || "";
   document.querySelector("#achievement-link").value = achievement.link_url || "";
   saveAchievementFormDraft();
 }
@@ -3909,87 +3908,24 @@ achievementForm.addEventListener("submit", async function (event) {
     (achievementLastName.value.trim() ? achievementFirstName : achievementLastName).focus();
     return;
   }
-  chooseAchievementEvent();
-  if (!selectedAchievementEvent) {
-    achievementMessage.textContent = "Выберите мероприятие из справочника";
-    achievementEventName.focus();
-    showEventSuggestions();
-    return;
-  }
-  chooseAchievementOrder();
-  if (isAchievementFieldEnabled("order") && achievementOrder.value.trim() && !selectedAchievementOrder) {
-    achievementMessage.textContent = "Выберите приказ из списка или добавьте новый";
-    achievementOrder.focus();
-    showAchievementOrderSuggestions();
-    return;
-  }
-  chooseAchievementSubject();
-  if (isAchievementFieldEnabled("subject") && achievementSubject.value.trim() && !selectedAchievementSubject) {
-    achievementMessage.textContent = "Выберите предмет из справочника или добавьте новый";
-    achievementSubject.focus();
-    showSubjectSuggestions();
-    return;
-  }
-  const levelRank = achievementScopeOrder.indexOf(achievementLevel.value);
-  const stageRank = achievementScopeOrder.indexOf(achievementStage.value);
-  if (isAchievementFieldEnabled("level") && isAchievementFieldEnabled("stage") && stageRank > levelRank) {
-    achievementMessage.textContent = "Этап не может быть выше уровня мероприятия";
-    achievementStage.focus();
-    return;
-  }
-  chooseAchievementType();
-  if (isAchievementFieldEnabled("type") && achievementType.value.trim() && !selectedAchievementType) {
-    achievementMessage.textContent = "Выберите вид достижения из списка или добавьте новый";
-    achievementType.focus();
-    showAchievementTypeSuggestions();
+  const direction = achievementDirection.value.trim().replace(/\s+/g, " ");
+  if (!direction) {
+    achievementMessage.textContent = "Укажите направление";
+    achievementDirection.focus();
     return;
   }
   chooseAchievementResult();
-  if (isAchievementFieldEnabled("result") && achievementResult.value.trim() && !selectedAchievementResult) {
-    achievementMessage.textContent = "Выберите результат из списка или добавьте новый";
+  if (!selectedAchievementResult) {
+    achievementMessage.textContent = "Выберите место или результат из списка";
     achievementResult.focus();
     showAchievementResultSuggestions();
     return;
   }
-  const supervisorNames = isAchievementFieldEnabled("supervisor") ? achievementSupervisorNames() : [];
-  const allowedSupervisors = new Map(achievementTeachers.map(teacher => {
-    const name = teacherFullName(teacher);
-    return [name.toLocaleLowerCase("ru"), name];
-  }));
-  if (editingAchievementId) {
-    originalAchievementSupervisors.forEach(name => allowedSupervisors.set(name.toLocaleLowerCase("ru"), name));
-  }
-  const supervisors = supervisorNames.map(name => allowedSupervisors.get(name.toLocaleLowerCase("ru")));
-  if (supervisors.some(name => !name)) {
-    achievementMessage.textContent = "Выберите руководителя из списка учителей";
-    achievementSupervisor.focus();
-    showSupervisorSuggestions();
-    return;
-  }
-  chooseLocationReference(achievementOrganizerReference);
-  if (isAchievementFieldEnabled("organizers") && achievementOrganizers.value.trim() && !achievementOrganizerReference.selected) {
-    achievementMessage.textContent = "Выберите организатора из списка или добавьте нового";
-    achievementOrganizers.focus();
-    showLocationSuggestions(achievementOrganizerReference);
-    return;
-  }
-  chooseLocationReference(achievementCountryReference);
-  if (isAchievementFieldEnabled("country") && achievementCountry.value.trim() && !achievementCountryReference.selected) {
-    achievementMessage.textContent = "Выберите страну из списка или добавьте новую";
-    achievementCountry.focus();
-    showLocationSuggestions(achievementCountryReference);
-    return;
-  }
-  chooseLocationReference(achievementCityReference);
-  if (isAchievementFieldEnabled("city") && achievementCity.value.trim() && !achievementCityReference.selected) {
-    achievementMessage.textContent = "Выберите город из списка или добавьте новый";
-    achievementCity.focus();
-    showLocationSuggestions(achievementCityReference);
-    return;
-  }
-  if (!selectedAchievementResult) {
-    achievementMessage.textContent = "Выберите место или результат из списка";
-    achievementResult.focus();
+  const eventDate = achievementDateInput.value;
+  const eventEndDate = achievementEndDateInput.value;
+  if (!isRankingImportDate(eventDate) || !isRankingImportDate(eventEndDate) || eventEndDate < eventDate) {
+    achievementMessage.textContent = "Дата окончания не может быть раньше даты начала";
+    achievementEndDateInput.focus();
     return;
   }
 
@@ -3999,92 +3935,49 @@ achievementForm.addEventListener("submit", async function (event) {
     return;
   }
 
-  const costValue = isAchievementFieldEnabled("cost") ? document.querySelector("#achievement-cost").value : "";
-  const eventDate = isAchievementFieldEnabled("dates") ? achievementDateInput.value || null : null;
-  const achievement = {
-    user_id: sessionData.session.user.id,
+  const entry = {
     student_id: selectedAchievementStudent.id,
-    event_id: selectedAchievementEvent.id,
-    subject_id: isAchievementFieldEnabled("subject") && selectedAchievementSubject ? selectedAchievementSubject.id : null,
-    last_name: selectedAchievementStudent.last_name,
-    first_name: selectedAchievementStudent.first_name,
-    class_name: selectedAchievementStudent.class_name,
-    event_name: selectedAchievementEvent.name,
-    order_reference: isAchievementFieldEnabled("order") && selectedAchievementOrder ? selectedAchievementOrder.name : null,
-    cost: costValue === "" ? null : Number(costValue),
-    subject: isAchievementFieldEnabled("subject") && selectedAchievementSubject ? selectedAchievementSubject.name : null,
-    achievement_level: achievementValue("#achievement-stage"),
-    event_stage: isAchievementFieldEnabled("stage") ? achievementValue("#achievement-stage") : null,
-    project_name: isAchievementFieldEnabled("type") && selectedAchievementType ? selectedAchievementType.name : null,
-    academic_type: isAchievementFieldEnabled("academic") ? achievementValue("#achievement-academic-type") : null,
-    event_format: isAchievementFieldEnabled("format") ? achievementValue("#achievement-format") : null,
-    result: isAchievementFieldEnabled("result") && selectedAchievementResult ? selectedAchievementResult.name : null,
-    manual_points: isAchievementFieldEnabled("points") && achievementPointsManuallyEdited ? Number(achievementPoints.value) : null,
-    supervisor_name: [...new Set(supervisors)].join("; ") || null,
-    organizers: isAchievementFieldEnabled("organizers") && achievementOrganizerReference.selected ? achievementOrganizerReference.selected.name : null,
+    direction,
+    event_stage: achievementStage.value,
+    result: selectedAchievementResult.name,
     event_date: eventDate,
-    event_end_date: eventDate,
-    link_url: isAchievementFieldEnabled("link") ? achievementValue("#achievement-link") : null,
-    country: isAchievementFieldEnabled("country") && achievementCountryReference.selected ? achievementCountryReference.selected.name : null,
-    city: isAchievementFieldEnabled("city") && achievementCityReference.selected ? achievementCityReference.selected.name : null
+    event_end_date: eventEndDate
   };
-
   const wasEditing = Boolean(editingAchievementId);
+  let saveRequest;
   if (wasEditing) {
     const original = loadedAchievements.find(item => item.id === editingAchievementId);
-    if (original && (eventDate || "") === getAchievementDate(original)) {
-      delete achievement.event_date;
-      delete achievement.event_end_date;
+    const changes = {
+      ...entry,
+      last_name: selectedAchievementStudent.last_name,
+      first_name: selectedAchievementStudent.first_name,
+      class_name: selectedAchievementStudent.class_name,
+      achievement_level: entry.event_stage
+    };
+    if (original?.direction && original.event_name === original.direction && !original.event_id) {
+      changes.event_name = direction;
     }
-    for (const field of ["subject_id", "order_reference", "cost", "subject", "project_name", "academic_type", "event_format", "supervisor_name", "organizers", "link_url", "country", "city"]) {
-      delete achievement[field];
-    }
+    saveRequest = supabaseClient.from("achievements").update(changes).eq("id", editingAchievementId);
+  } else {
+    saveRequest = supabaseClient.rpc("add_ranking_achievements", { entries: [entry] });
   }
-  let possibleDuplicates;
-  let duplicateCheckError;
-  try {
-    ({ data: possibleDuplicates, error: duplicateCheckError } = await AynaUI.withTimeout(
-      supabaseClient
-        .from("achievements")
-        .select("id,event_date,event_end_date,result,project_name")
-        .eq("student_id", achievement.student_id)
-        .eq("event_id", achievement.event_id),
-      20000
-    ));
-  } catch (requestError) {
-    duplicateCheckError = requestError;
-  }
-  if (duplicateCheckError) {
-    achievementMessage.textContent = "Не удалось проверить дубликаты: " + duplicateCheckError.message;
-    AynaUI.notify(achievementMessage.textContent, "error");
-    return;
-  }
-  const normalized = function (value) { return String(value || "").trim().toLocaleLowerCase("ru"); };
-  const duplicate = (possibleDuplicates || []).find(function (item) {
-    return String(item.id) !== String(editingAchievementId || "") &&
-      getAchievementDate(item) === (eventDate || "") &&
-      normalized(item.result) === normalized(achievement.result) &&
-      normalized(item.project_name) === normalized(achievement.project_name);
-  });
-  if (duplicate) {
-    achievementMessage.textContent = "Похожее достижение этого ученика уже сохранено";
-    AynaUI.notify("Проверьте запись: найден возможный дубликат достижения.", "warning");
-    return;
-  }
+
   saveAchievementButton.disabled = true;
   achievementMessage.textContent = wasEditing ? "Сохраняем изменения..." : "Сохраняем...";
-  const saveRequest = wasEditing
-    ? supabaseClient.from("achievements").update(achievement).eq("id", editingAchievementId)
-    : supabaseClient.from("achievements").insert(achievement);
-  let error;
+  let error, data;
   try {
-    ({ error } = await AynaUI.withTimeout(saveRequest, 20000));
+    ({ data, error } = await AynaUI.withTimeout(saveRequest, 20000));
   } catch (requestError) {
     error = requestError;
   } finally {
     saveAchievementButton.disabled = false;
   }
 
+  if (error?.code === "23505" || (!error && !wasEditing && data?.added === 0)) {
+    achievementMessage.textContent = "Такое достижение этого ученика уже сохранено";
+    AynaUI.notify(achievementMessage.textContent, "warning");
+    return;
+  }
   if (error) {
     achievementMessage.textContent = "Ошибка: " + error.message;
     AynaUI.notify(achievementMessage.textContent, "error");
@@ -4164,4 +4057,5 @@ const googleRanking = AynaGoogleRanking.mount({
   }
 });
 
+applyAchievementFieldSettings();
 restoreSession();

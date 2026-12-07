@@ -3,12 +3,13 @@ const AynaGoogleRanking = (function () {
 
   const sheetIdPattern = /^[A-Za-z0-9_-]{20,120}$/;
   const headers = {
-    last: ["фамилия"], first: ["имя"], middle: ["отчество"], full: ["фи", "фио", "фамилия имя", "фамилия и имя"],
-    className: ["класс", "класс с литерой"], event: ["наименование мероприятия", "название мероприятия"],
-    level: ["уровень мероприятия", "уровень"], result: ["место / результат", "место/результат", "награда", "результат"],
-    aynaResult: ["результат для платформы ayna", "результат для ayna"],
-    date: ["дата мероприятия", "дата начала проведения", "дата начало проведения", "дата проведения"],
-    category: ["категория", "предмет", "номинация"]
+    full: ["ФИ", "ФИО"],
+    className: ["Класс с литерой", "Класс"],
+    direction: ["Направление"],
+    level: ["Уровень", "Уровень мероприятия"],
+    result: ["Результат для платформы AYNA"],
+    start: ["Дата начало проведения", "Дата начала проведения"],
+    end: ["Дата окончания проведения"]
   };
 
   const clean = value => String(value ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ");
@@ -33,8 +34,7 @@ const AynaGoogleRanking = (function () {
       return new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * 86400000).toISOString().slice(0, 10);
     }
     const text = clean(value);
-    const local = /^(\d{1,2})(?:\s*[-–—]\s*\d{1,2})?[./](\d{1,2})[./](\d{4})$/.exec(text)
-      || /^(\d{1,2})[./](\d{1,2})[./](\d{4})\s*[-–—]\s*\d{1,2}[./]\d{1,2}[./]\d{4}$/.exec(text);
+    const local = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(text);
     const date = local ? `${local[3]}-${local[2].padStart(2, "0")}-${local[1].padStart(2, "0")}` : text;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
     const parsed = new Date(`${date}T00:00:00Z`);
@@ -57,10 +57,7 @@ const AynaGoogleRanking = (function () {
 
   function headerColumns(row) {
     const headings = row.map(key);
-    const columns = Object.fromEntries(Object.entries(headers).map(([name, aliases]) => [name, headings.findIndex(item => aliases.includes(item))]));
-    return (columns.full >= 0 || (columns.last >= 0 && columns.first >= 0))
-      && (columns.result >= 0 || columns.aynaResult >= 0)
-      && [columns.className, columns.event, columns.level, columns.date].every(index => index >= 0) ? columns : null;
+    return Object.fromEntries(Object.entries(headers).map(([name, aliases]) => [name, headings.findIndex(item => aliases.some(alias => key(alias) === item))]));
   }
 
   function studentDirectory(students, normalizeClass, nameKey) {
@@ -80,19 +77,6 @@ const AynaGoogleRanking = (function () {
     return names;
   }
 
-  function eventTitle(value, category, date) {
-    let title = clean(value);
-    if (/^(?:FIDA Intercontinental Cup|Astana FIDA Drone Soccer open cup) \d{4}$/i.test(title) && date) {
-      title = title.replace(/\d{4}$/, date.slice(0, 4));
-    }
-    const superPilot = /super\s*pilot|супер\s*пилот/i.test(category);
-    if (date === "2026-10-01" && /гимназиядасы/i.test(title) && (superPilot || /дрон\s*футбол/i.test(category))) {
-      title = "Astana FIDA Drone Soccer open cup 2026";
-    }
-    if (superPilot && !/super\s*pilot|супер\s*пилот/i.test(title)) title += " (супер пилот)";
-    return title;
-  }
-
   function prepareRows(sheets, students, levels, awards, normalizeClass) {
     const names = studentDirectory(students, normalizeClass, key);
     const nameVariants = studentDirectory(students, normalizeClass, nameVariant);
@@ -104,39 +88,43 @@ const AynaGoogleRanking = (function () {
     let tabCount = 0;
     let emptyResults = 0;
     for (const { title, rows } of sheets) {
-      let columns;
-      const header = rows.slice(0, 15).findIndex(row => (columns = headerColumns(row)) !== null);
-      if (header < 0) continue;
+      const scan = rows.slice(0, 15).map(headerColumns);
+      const header = scan.findIndex(columns => Object.values(columns).every(index => index >= 0));
+      if (header < 0) {
+        const candidate = scan.find(columns => columns.full >= 0 && columns.className >= 0);
+        if (candidate) {
+          const missing = Object.keys(headers).filter(name => candidate[name] < 0).map(name => headers[name][0]);
+          issues.push(`${title} — отсутствуют столбцы «${missing.join("», «")}»`);
+        }
+        continue;
+      }
+      const columns = scan[header];
       tabCount++;
       for (let index = header + 1; index < rows.length; index++) {
         const row = rows[index];
         const text = field => clean(row[columns[field]]);
         if (!row.some(value => clean(value))) continue;
-        const sourceAward = text("aynaResult") || text("result");
+        const sourceAward = text("result");
         if (!sourceAward) {
           emptyResults++;
           continue;
         }
         const className = normalizeClass(text("className"));
-        const name = text("full") || [text("last"), text("first"), text("middle")].filter(Boolean).join(" ");
-        const candidates = names.get(`${className}|${key(name)}`);
-        const matchingKey = candidates ? key : nameVariant;
-        const matches = candidates || nameVariants.get(`${className}|${nameVariant(name)}`) || [];
-        const exact = columns.last >= 0 && columns.first >= 0 && text("last") && text("first")
-          ? matches.filter(student => matchingKey(student.last_name) === matchingKey(text("last"))
-            && matchingKey(student.first_name) === matchingKey(text("first"))
-            && (!text("middle") || matchingKey(student.middle_name) === matchingKey(text("middle")))) : matches;
-        const date = eventDate(row[columns.date]);
-        const event = eventTitle(text("event"), text("category"), date);
+        const name = text("full");
+        const matches = names.get(`${className}|${key(name)}`) || nameVariants.get(`${className}|${nameVariant(name)}`) || [];
+        const start = eventDate(row[columns.start]);
+        const end = eventDate(row[columns.end]);
+        const direction = text("direction");
         const result = award(sourceAward, allowed);
         const level = levelByName.get(key(text("level")));
-        const issue = exact.length !== 1 ? (exact.length ? "найдено несколько учеников" : "ученик с таким именем и классом не найден")
-          : !text("event") || event.length > 300 ? "проверьте название мероприятия"
+        const issue = matches.length !== 1 ? (matches.length ? "найдено несколько учеников" : "ученик с таким именем и классом не найден")
+          : !direction || direction.length > 300 ? "проверьте направление"
           : !level ? "неизвестный уровень мероприятия"
           : !result || result.length > 120 ? "проверьте награду"
-          : !date ? "некорректная дата мероприятия" : "";
+          : !start || !end ? "проверьте даты начала и окончания"
+          : end < start ? "дата окончания раньше начала" : "";
         if (issue) issues.push(`${title}, строка ${index + 1} — ${issue}`);
-        else records.push({ student_id: exact[0].id, event_name: event, event_stage: level, result, event_date: date });
+        else records.push({ student_id: matches[0].id, direction, event_stage: level, result, event_date: start, event_end_date: end });
       }
     }
     return { records, issues, tabCount, emptyResults };
@@ -236,11 +224,11 @@ const AynaGoogleRanking = (function () {
         ]);
         if (version !== sessionVersion) return;
         const { records, issues, tabCount, emptyResults } = prepareRows(sheets, students, levels, awards.map(item => item.name), normalizeClass);
-        if (!tabCount) throw new Error("Не найдена вкладка с именами учеников, классом, мероприятием, уровнем, наградой и датой.");
+        if (!tabCount && !issues.length) throw new Error(`Не найдены обязательные столбцы: ${Object.values(headers).map(aliases => aliases[0]).join(", ")}.`);
         let output = { added: 0, duplicates: 0 };
         if (records.length) {
           message.textContent = "Сохраняем достижения…";
-          const { data: result, error: saveError } = await client.rpc("import_google_ranking_achievements", { entries: records });
+          const { data: result, error: saveError } = await client.rpc("add_ranking_achievements", { entries: records });
           if (saveError) throw new Error("Не удалось сохранить достижения. Попробуйте ещё раз.");
           output = result;
         }

@@ -94,6 +94,7 @@
         <span><strong>Достижения из Google Таблицы</strong></span>
       </summary>
       <div class="achievement-reference-content compact-reference-content">
+        <p class="form-hint">В каждой вкладке нужны ФИ, класс с литерой, направление, уровень, результат для платформы AYNA и даты начала и окончания проведения.</p>
         <form id="google-ranking-form">
           <label>Ссылка на Google Таблицу
             <input type="url" id="google-ranking-url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off" spellcheck="false" disabled>
@@ -549,9 +550,16 @@
             <label><span class="required-caption">Класс</span><input type="text" id="achievement-class" required readonly></label>
           </div>
           <div class="achievement-group-divider wide-field" aria-hidden="true"></div>
-          <label class="wide-field"><span class="required-caption">Наименование мероприятия</span>
+          <label class="wide-field"><span class="required-caption">Направление</span>
+            <input type="text" id="achievement-direction" list="achievement-directions" maxlength="300" required autocomplete="off">
+            <datalist id="achievement-directions">
+              <option value="Дроны"></option>
+              <option value="Робототехника"></option>
+            </datalist>
+          </label>
+          <label class="wide-field" data-achievement-field="legacy-event" hidden><span>Наименование мероприятия</span>
             <span class="student-autocomplete">
-              <input type="text" id="achievement-event-name" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="achievement-event-names">
+              <input type="text" id="achievement-event-name" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="achievement-event-names">
               <span id="achievement-event-names" class="student-suggestion-menu" role="listbox" hidden></span>
             </span>
           </label>
@@ -584,7 +592,7 @@
               <option value="Школьный">Школьный</option>
             </select>
           </label>
-          <label class="half-field" data-achievement-field="stage"><span>Уровень мероприятия</span>
+          <label class="half-field" data-achievement-field="stage"><span class="required-caption">Уровень</span>
             <select id="achievement-stage" required>
               <option value="">Выберите уровень</option>
               <option value="Международный">Международный</option>
@@ -607,13 +615,13 @@
               <option value="NON ACADEMIC">Non Academic</option>
             </select>
           </label>
-          <label class="half-field" data-achievement-field="result"><span>Место / результат</span>
+          <label class="half-field" data-achievement-field="result"><span class="required-caption">Результат для платформы AYNA</span>
             <span class="student-autocomplete">
-              <input type="text" id="achievement-result" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="achievement-results">
+              <input type="text" id="achievement-result" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="achievement-results">
               <span id="achievement-results" class="student-suggestion-menu" role="listbox" hidden></span>
             </span>
           </label>
-          <label class="half-field achievement-points-field" data-achievement-field="points"><span>Баллы за результат</span>
+          <label class="half-field achievement-points-field" data-achievement-field="points" hidden><span>Баллы за результат</span>
             <span class="achievement-points-control">
               <input type="number" id="achievement-points" min="0" max="1000" step="1" inputmode="numeric" readonly>
               <button type="button" id="edit-achievement-points" class="secondary-button">Редактировать</button>
@@ -652,7 +660,8 @@
               <span id="achievement-cities" class="student-suggestion-menu" role="listbox" hidden></span>
             </span>
           </label>
-          <label class="third-field" data-achievement-field="dates">Дата мероприятия<input type="date" id="achievement-date" required></label>
+          <label class="half-field" data-achievement-field="dates"><span class="required-caption">Дата начала проведения</span><input type="date" id="achievement-date" required></label>
+          <label class="half-field"><span class="required-caption">Дата окончания проведения</span><input type="date" id="achievement-end-date" required></label>
           <div class="achievement-group-divider wide-field" data-achievement-divider="link" aria-hidden="true"></div>
           <label data-achievement-field="link">Ссылка<input type="url" id="achievement-link"></label>
 
@@ -705,10 +714,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="class-name.js?v=1"></script>
-    <script src="admin-i18n.js?v=14"></script>
+    <script src="admin-i18n.js?v=15"></script>
     <script src="ayna-ui.js?v=2"></script>
-    <script src="google-ranking.js?v=1"></script>
-    <script src="script.js?v=110"></script>
+    <script src="google-ranking.js?v=2"></script>
+    <script src="script.js?v=111"></script>
     <script src="top-table-scroll.js?v=1"></script>
   </body>
 </html>
