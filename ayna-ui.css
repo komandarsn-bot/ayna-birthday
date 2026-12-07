@@ -13,6 +13,14 @@
 .ayna-dialog__actions button { width: auto; min-width: 108px; min-height: 40px; margin: 0; padding: 0 15px; }
 .ayna-dialog__cancel { border: 1px solid #bdcdc8 !important; background: #fff !important; color: #173a35 !important; box-shadow: none !important; }
 .ayna-dialog__confirm.is-danger { background: #a9443e !important; color: #fff !important; }
+.student-edit-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.student-edit-dialog .student-edit-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
+.student-edit-dialog .form-message:empty { display: none; }
+.student-roster-search { display: grid; gap: 4px; margin-top: 10px; }
+.student-roster-search input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: 1px solid #c7d8d3; border-radius: 8px; }
+.student-row-actions { justify-content: flex-end; flex-wrap: wrap; }
+.student-row-actions .secondary-button { width: auto; margin: 0; }
+@media (max-width: 420px) { .student-edit-dialog .student-edit-fields { grid-template-columns: 1fr; } }
 @keyframes ayna-toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 560px) { .ayna-toast-region { top: 10px; right: 10px; width: calc(100vw - 20px); } .ayna-dialog__actions { flex-direction: column-reverse; } .ayna-dialog__actions button { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .ayna-toast { animation: none; } }

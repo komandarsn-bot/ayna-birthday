@@ -213,6 +213,13 @@ const uploadStudentsButton = document.querySelector("#upload-students-button");
 const studentsUploadMessage = document.querySelector("#students-upload-message");
 const studentForm = document.querySelector("#student-form");
 const studentMessage = document.querySelector("#student-message");
+const studentRosterSearch = document.querySelector("#student-roster-search");
+const editStudentDialog = document.querySelector("#edit-student-dialog");
+const editStudentForm = document.querySelector("#edit-student-form");
+const editStudentMessage = document.querySelector("#edit-student-message");
+const editStudentFields = editStudentForm.querySelector("fieldset");
+const saveStudentEdit = document.querySelector("#save-student-edit");
+const cancelStudentEdit = document.querySelector("#cancel-student-edit");
 const loadStudentsButton = document.querySelector("#load-students-button");
 const deleteAllStudentsButton = document.querySelector("#delete-all-students-button");
 const studentsList = document.querySelector("#students-list");
@@ -259,6 +266,9 @@ const achievementEndDateInput = document.querySelector("#achievement-end-date");
 const achievementDirection = document.querySelector("#achievement-direction");
 
 let achievementStudents = [];
+let studentRoster = [];
+let studentRosterLoadVersion = 0;
+let editingStudent = null;
 let selectedAchievementStudent = null;
 let achievementTeachers = [];
 let originalAchievementSupervisors = [];
@@ -1891,7 +1901,7 @@ async function getCurrentUserId(messageElement) {
   return data.session.user.id;
 }
 
-function createSchoolPersonRow(person, detail, tableName, reload, showMiddleName = true) {
+function createSchoolPersonRow(person, detail, tableName, reload, showMiddleName = true, onEdit = null) {
   const row = document.createElement("div");
   row.className = "person-row";
   const information = document.createElement("div");
@@ -1920,13 +1930,54 @@ function createSchoolPersonRow(person, detail, tableName, reload, showMiddleName
     reload();
   });
 
-  row.append(information, deleteButton);
+  row.append(information);
+  if (onEdit) {
+    const actions = document.createElement("div");
+    actions.className = "birthday-list-actions student-row-actions";
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "secondary-button compact-button";
+    editButton.textContent = "Редактировать";
+    editButton.dataset.studentEdit = person.id;
+    editButton.setAttribute("aria-label", `Редактировать карточку ${name.textContent}`);
+    editButton.addEventListener("click", onEdit);
+    actions.append(editButton, deleteButton);
+    row.append(actions);
+  } else {
+    row.append(deleteButton);
+  }
   return row;
 }
 
+function renderStudentRoster() {
+  const query = studentRosterSearch.value.normalize("NFKC").replace(/(^|\s)\d{1,2}\s*\p{L}(?=\s|$)/gu,
+    value => " " + AynaClass.normalize(value).replace(/\s+/g, ""));
+  const terms = query.toLocaleLowerCase("ru").trim().split(/\s+/).filter(Boolean);
+  const matches = studentRoster.filter(student => {
+    const className = student.class_name.toLocaleLowerCase("ru");
+    const text = `${student.last_name} ${student.first_name} ${student.middle_name || ""} ${className} ${className.replace(/\s+/g, "")}`.toLocaleLowerCase("ru");
+    return terms.every(term => text.includes(term));
+  });
+  if (!matches.length) {
+    studentsList.textContent = studentRoster.length ? "Ученики не найдены" : "Ученики пока не добавлены";
+    return;
+  }
+  studentsList.replaceChildren(...matches.map(student => createSchoolPersonRow(
+    student,
+    student.class_name + " · " + formatBirthdayDate(student.birth_date),
+    "students",
+    loadStudents,
+    false,
+    () => openStudentEditor(student.original)
+  )));
+}
+
 async function loadStudents() {
+  const version = ++studentRosterLoadVersion;
   studentsList.textContent = "Загрузка...";
+  studentRosterSearch.disabled = true;
   const { data, error } = await fetchStudentRows("id,last_name,first_name,middle_name,class_name,birth_date");
+  if (version !== studentRosterLoadVersion) return;
   if (error) {
     studentsList.textContent = "Ошибка: " + error.message;
     return;
@@ -1941,20 +1992,12 @@ async function loadStudents() {
   achievementStudents = normalizedStudents;
   updateAchievementStudentSuggestions();
   syncLeaderboardClasses(normalizedStudents);
-  if (!data.length) {
-    studentsList.textContent = "Ученики пока не добавлены";
-    return;
-  }
-  studentsList.replaceChildren(...sortPeopleByUpcomingBirthday(normalizedStudents).map(function (student) {
-    return createSchoolPersonRow(
-      student,
-      student.class_name + " · " + formatBirthdayDate(student.birth_date),
-      "students",
-      loadStudents,
-      false
-    );
-  }));
+  studentRoster = sortPeopleByUpcomingBirthday(normalizedStudents.map((student, index) => ({ ...student, original: data[index] })));
+  studentRosterSearch.disabled = false;
+  renderStudentRoster();
 }
+
+studentRosterSearch.addEventListener("input", renderStudentRoster);
 
 function updateAchievementStudentSuggestions() {
   if (document.activeElement === achievementLastName) showLastNameSuggestions();
@@ -2296,6 +2339,93 @@ deleteAllStudentsButton.addEventListener("click", function () {
 
 deleteAllTeachersButton.addEventListener("click", function () {
   deleteAllSchoolPeople("teachers", "учителей", deleteAllTeachersButton, teachersList, loadTeachers);
+});
+
+function studentProfile(form) {
+  const fields = new FormData(form);
+  return {
+    last_name: normalizePersonName(fields.get("last_name")),
+    first_name: normalizePersonName(fields.get("first_name")),
+    middle_name: normalizePersonName(fields.get("middle_name")) || null,
+    class_name: AynaClass.normalize(fields.get("class_name")),
+    birth_date: fields.get("birth_date") || null
+  };
+}
+
+function openStudentEditor(student) {
+  if (editStudentDialog.open) return;
+  editingStudent = student;
+  for (const field of editStudentFields.querySelectorAll("input")) {
+    field.value = student[field.name] ?? "";
+  }
+  editStudentForm.elements.birth_date.required = Boolean(student.birth_date);
+  editStudentMessage.textContent = "";
+  editStudentDialog.showModal();
+}
+
+cancelStudentEdit.addEventListener("click", () => editStudentDialog.close());
+editStudentDialog.addEventListener("cancel", function (event) {
+  if (saveStudentEdit.disabled) event.preventDefault();
+});
+editStudentDialog.addEventListener("close", function () {
+  editingStudent = null;
+  editStudentForm.reset();
+  editStudentMessage.textContent = "";
+});
+
+editStudentForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+  if (!editingStudent || saveStudentEdit.disabled) return;
+  const original = editingStudent;
+  const profile = studentProfile(editStudentForm);
+  if (!profile.last_name || !profile.first_name || !profile.class_name) {
+    editStudentMessage.textContent = "Укажите фамилию, имя и класс";
+    return;
+  }
+  if (Object.keys(profile).every(key => profile[key] === original[key])) {
+    editStudentDialog.close();
+    return;
+  }
+
+  editStudentFields.disabled = saveStudentEdit.disabled = cancelStudentEdit.disabled = true;
+  editStudentMessage.textContent = "Сохраняем...";
+  try {
+    const userId = await getCurrentUserId(editStudentMessage);
+    if (!userId) return;
+    let request = supabaseClient.from("students").update(profile).eq("id", original.id).eq("user_id", userId);
+    for (const key of Object.keys(profile)) {
+      request = original[key] == null ? request.is(key, null) : request.eq(key, original[key]);
+    }
+    const { data, error } = await AynaUI.withTimeout(request.select("id").maybeSingle(), 20000);
+    if (error?.code === "23505") {
+      editStudentMessage.textContent = "Ученик с таким именем и классом уже есть";
+      return;
+    }
+    if (error) throw error;
+    if (!data) {
+      editStudentMessage.textContent = "Карточка изменилась или недоступна. Откройте её заново.";
+      void loadStudents();
+      return;
+    }
+  } catch (error) {
+    editStudentMessage.textContent = "Ошибка: " + error.message;
+    return;
+  } finally {
+    editStudentFields.disabled = saveStudentEdit.disabled = cancelStudentEdit.disabled = false;
+  }
+
+  editStudentDialog.close();
+  AynaUI.notify("Данные ученика обновлены", "success");
+  try {
+    localStorage.setItem("ayna-achievements-updated", String(Date.now()));
+  } catch (_error) {
+    // Обновление карточки не зависит от доступности localStorage.
+  }
+  await loadStudents();
+  if (!document.querySelector("#birthdays-panel").hidden && !editStudentDialog.open) {
+    const rowButton = studentsList.querySelector(`[data-student-edit="${original.id}"]`);
+    (rowButton || studentRosterSearch).focus();
+  }
 });
 
 studentForm.addEventListener("submit", async function (event) {
