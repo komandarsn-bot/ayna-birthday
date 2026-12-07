@@ -89,6 +89,28 @@
       </div>
     </div>
 
+    <details class="card settings-manager achievement-reference-manager google-ranking-manager">
+      <summary class="achievement-reference-summary">
+        <span><strong>Достижения из Google Таблицы</strong></span>
+      </summary>
+      <div class="achievement-reference-content compact-reference-content">
+        <form id="google-ranking-form">
+          <label>Ссылка на Google Таблицу
+            <input type="url" id="google-ranking-url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off" spellcheck="false" disabled>
+          </label>
+          <div class="action-group">
+            <button type="submit" id="save-google-ranking-source" class="secondary-button" disabled>Сохранить ссылку</button>
+            <button type="button" id="refresh-google-ranking" disabled>Обновить достижения</button>
+          </div>
+        </form>
+        <p id="google-ranking-message" class="form-message" role="status"></p>
+        <section id="google-ranking-review" hidden>
+          <h4>Строки для проверки</h4>
+          <ul></ul>
+        </section>
+      </div>
+    </details>
+
     <details class="card settings-manager achievement-reference-manager tv-logo-manager">
       <summary class="achievement-reference-summary">
         <span><strong>Логотип ТВ-экрана</strong></span>
@@ -683,9 +705,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="class-name.js?v=1"></script>
-    <script src="admin-i18n.js?v=13"></script>
+    <script src="admin-i18n.js?v=14"></script>
     <script src="ayna-ui.js?v=2"></script>
-    <script src="script.js?v=109"></script>
+    <script src="google-ranking.js?v=1"></script>
+    <script src="script.js?v=110"></script>
     <script src="top-table-scroll.js?v=1"></script>
   </body>
 </html>

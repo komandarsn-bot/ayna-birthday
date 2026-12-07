@@ -471,6 +471,7 @@ function updateAuthView(session) {
 
   authSection.hidden = isLoggedIn;
   appContent.hidden = !isLoggedIn;
+  void googleRanking.loadSource(session?.user.id);
 
   if (isLoggedIn) {
     currentUserEmail.textContent =
@@ -1050,7 +1051,7 @@ function organizeSettingsSections() {
   pages.className = "settings-pages";
   const groups = [
     ["Общие", [".screen-access-row", ".tv-logo-manager", ".school-schedule-manager", ".school-base-manager"]],
-    ["Рейтинг", [".achievement-upload-card:not(#achievement-export-panel)", ".scoring-manager", "#achievement-export-panel", ".tv-ranking-visibility-manager", ".tv-ranking-manager", ".tv-class-shifts-manager", ".tv-quarter-manager"]],
+    ["Рейтинг", [".google-ranking-manager", ".achievement-upload-card:not(#achievement-export-panel)", ".scoring-manager", "#achievement-export-panel", ".tv-ranking-visibility-manager", ".tv-ranking-manager", ".tv-class-shifts-manager", ".tv-quarter-manager"]],
     ["Публикации", [".tv-publications-manager"]],
     ["Дни рождения", [".tv-birthdays-manager"]]
   ];
@@ -4145,5 +4146,22 @@ async function restoreSession() {
 
   updateAuthView(data.session);
 }
+
+const googleRanking = AynaGoogleRanking.mount({
+  client: supabaseClient,
+  readReferenceRows: getRankingImportReferenceRows,
+  levels: achievementScopeOrder,
+  normalizeClass: AynaClass.normalize,
+  onImported() {
+    try {
+      localStorage.setItem("ayna-achievements-updated", String(Date.now()));
+    } catch (_error) {
+      // Обновление рейтинга не зависит от доступности localStorage.
+    }
+    void loadAchievements();
+    void loadAchievementEvents();
+    void syncAchievementExportIfReady();
+  }
+});
 
 restoreSession();
