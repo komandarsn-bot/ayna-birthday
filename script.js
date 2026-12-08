@@ -109,6 +109,8 @@ let leaderboardClasses = [];
 let leaderboardClassShifts = {};
 let leaderboardSavedClassShifts = {};
 let leaderboardSelectedGroups = [];
+let leaderboardDirections = [];
+let leaderboardDirectionRequest = 0;
 let leaderboardSettingsLoaded = false;
 
 function defaultSchoolSchedule() {
@@ -726,6 +728,7 @@ async function loadTvLeaderboardSettings() {
     .sort((a, b) => a.localeCompare(b, "ru", { numeric: true }));
   renderLeaderboardClassShifts();
   renderLeaderboardScopeOptions();
+  if (tvLeaderboardGroupMode.value === "direction") void loadLeaderboardDirections();
   fillDefaultQuarterDates();
 }
 
@@ -834,12 +837,13 @@ function leaderboardScopeValues() {
   if (mode === "shift") return Array.from({ length: Number(schoolShiftCount.value || 2) }, (_, index) => ({ value: String(index + 1), label: (index + 1) + " смена" }));
   if (mode === "grade") return Array.from(new Set(leaderboardClasses.map(classGrade).filter(Boolean))).sort((a, b) => Number(a) - Number(b)).map(value => ({ value, label: value + " классы" }));
   if (mode === "class") return leaderboardClasses.map(value => ({ value, label: value }));
+  if (mode === "direction") return leaderboardDirections;
   return [];
 }
 
 function renderLeaderboardScopeOptions() {
   const mode = tvLeaderboardGroupMode.value;
-  const labels = { shift: "Смены на ТВ", grade: "Параллели на ТВ", class: "Классы на ТВ" };
+  const labels = { shift: "Смены на ТВ", grade: "Параллели на ТВ", class: "Классы на ТВ", direction: "Направления на ТВ" };
   leaderboardScopeTitle.textContent = labels[mode] || "Общий рейтинг школы";
   leaderboardScopePanel.hidden = mode === "all";
   leaderboardScopeOptions.replaceChildren(...leaderboardScopeValues().map(function (item) {
@@ -851,12 +855,38 @@ function renderLeaderboardScopeOptions() {
     label.append(checkbox, document.createTextNode(item.label));
     return label;
   }));
+  if (mode === "direction" && !leaderboardDirections.length) {
+    leaderboardScopeOptions.textContent = "Направления появятся после добавления достижений";
+  }
+}
+
+async function loadLeaderboardDirections() {
+  const request = ++leaderboardDirectionRequest;
+  const directions = new Map();
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseClient.from("achievements").select("direction")
+      .not("direction", "is", null).order("id").range(offset, offset + pageSize - 1);
+    if (request !== leaderboardDirectionRequest || tvLeaderboardGroupMode.value !== "direction") return;
+    if (error) {
+      leaderboardScopeOptions.textContent = "Не удалось загрузить направления рейтинга";
+      return;
+    }
+    for (const row of data) {
+      const label = row.direction.trim().replace(/\s+/g, " ");
+      if (label) directions.set(label.toLocaleLowerCase("ru"), label);
+    }
+    if (data.length < pageSize) break;
+  }
+  leaderboardDirections = [...directions].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "ru"));
+  renderLeaderboardScopeOptions();
 }
 
 tvLeaderboardGroupMode.addEventListener("change", function () {
   leaderboardSelectedGroups = [];
   renderLeaderboardScopeOptions();
   leaderboardSaveStatus.textContent = "Есть несохранённые изменения";
+  if (tvLeaderboardGroupMode.value === "direction") void loadLeaderboardDirections();
 });
 schoolShiftCount.addEventListener("change", function () {
   leaderboardClassShifts = Object.fromEntries(Array.from(classShiftList.querySelectorAll("select[data-class-name]"), select => [select.dataset.className, select.value]).filter(([, value]) => value));
@@ -871,6 +901,10 @@ classShiftList.addEventListener("change", function (event) {
   classShiftSaveStatus.textContent = "Есть несохранённые изменения";
 });
 leaderboardScopeOptions.addEventListener("change", function () {
+  if (tvLeaderboardGroupMode.value === "direction") {
+    const checked = Array.from(leaderboardScopeOptions.querySelectorAll('input[type="checkbox"]:checked'), input => input.value);
+    leaderboardSelectedGroups = checked.length ? checked : null;
+  }
   leaderboardSaveStatus.textContent = "Есть несохранённые изменения";
 });
 tvLeaderboardPeriod.addEventListener("change", function () {
@@ -3958,6 +3992,7 @@ function renderAchievementsTable() {
 }
 
 async function loadAchievements() {
+  if (tvLeaderboardGroupMode.value === "direction") void loadLeaderboardDirections();
   achievementsList.textContent = "Загрузка...";
   const { data, error } = await supabaseClient
     .from("achievements")

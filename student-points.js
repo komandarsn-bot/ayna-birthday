@@ -1,6 +1,8 @@
 const pointsClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const tableContainer = document.querySelector("#points-table");
 const countLabel = document.querySelector("#points-count");
+const pointsHeading = document.querySelector("#points-heading");
+const directionControl = document.querySelector("#direction-filter");
 const searchControl = document.querySelector("#points-search");
 const classControl = document.querySelector("#class-filter");
 const shiftControl = document.querySelector("#shift-filter");
@@ -13,9 +15,26 @@ let achievementsById = new Map();
 let sourceSignature = "";
 let pointsLoading = false;
 let classShiftMap = {};
+const prizeCategories = new Set(["1 место / абсолютный чемпион", "2 место", "3 место"]);
 
 function normalized(value) {
   return String(value || "").trim().toLocaleLowerCase("ru");
+}
+
+function directionKey(value) {
+  return normalized(value).replace(/\s+/g, " ");
+}
+
+function fillDirectionFilter() {
+  const current = directionControl.value;
+  const directions = new Map();
+  for (const achievement of achievementsById.values()) {
+    const label = String(achievement.direction || "").trim().replace(/\s+/g, " ");
+    if (label && !directions.has(directionKey(label))) directions.set(directionKey(label), label);
+  }
+  const options = [...directions].sort((a, b) => a[1].localeCompare(b[1], "ru"));
+  directionControl.replaceChildren(new Option("Все направления", ""), ...options.map(([value, label]) => new Option(label, value)));
+  directionControl.value = directions.has(current) ? current : "";
 }
 
 function classGrade(className) {
@@ -46,25 +65,30 @@ function rebuildPointRows() {
   pointEntries.forEach(entry => {
     const student = studentsById.get(entry.student_id);
     if (!student || !matchesShift(student.class_name) || !matchesPeriod(entry)) return;
+    if (directionControl.value && directionKey(achievementsById.get(entry.achievement_id)?.direction) !== directionControl.value) return;
     if (classControl.value && student.class_name !== classControl.value) return;
-    const total = totals.get(student.id) || { achievements_count: 0, total_points: 0 };
+    const total = totals.get(student.id) || { achievements_count: 0, total_points: 0, prize_count: 0, best_award_points: 0 };
+    const points = Number(entry.points) || 0;
     total.achievements_count += 1;
-    total.total_points += Number(entry.points) || 0;
+    total.total_points += points;
+    total.best_award_points = Math.max(total.best_award_points, points);
+    if (prizeCategories.has(entry.result_category)) {
+      total.prize_count += 1;
+    }
     totals.set(student.id, total);
   });
 
   const ranked = students
     .filter(student => totals.has(student.id) && totals.get(student.id).total_points > 0)
     .map(student => ({ ...student, ...totals.get(student.id) }))
-    .sort((a, b) => b.total_points - a.total_points || a.last_name.localeCompare(b.last_name, "ru") || a.first_name.localeCompare(b.first_name, "ru"));
+    .sort((a, b) => b.total_points - a.total_points
+      || b.prize_count - a.prize_count
+      || b.best_award_points - a.best_award_points
+      || normalized(a.last_name).localeCompare(normalized(b.last_name), "ru")
+      || normalized(a.first_name).localeCompare(normalized(b.first_name), "ru")
+      || a.id.localeCompare(b.id, "en"));
 
-  let previousPoints = null;
-  let currentPlace = 0;
-  pointRows = ranked.map(item => {
-    if (item.total_points !== previousPoints) currentPlace += 1;
-    previousPoints = item.total_points;
-    return { ...item, place: currentPlace };
-  });
+  pointRows = ranked.map((item, index) => ({ ...item, place: index + 1 }));
   renderPoints();
 }
 
@@ -74,6 +98,8 @@ function visibleRows() {
 }
 
 function renderPoints() {
+  const direction = directionControl.selectedOptions[0];
+  pointsHeading.textContent = direction?.value ? "Рейтинг по направлению: " + direction.textContent : "Рейтинг учеников";
   const rows = visibleRows();
   countLabel.textContent = `Учеников с баллами: ${rows.length}`;
   if (!rows.length) {
@@ -126,6 +152,18 @@ function fillShiftFilter() {
   shiftControl.value = shifts.includes(current) ? current : "";
 }
 
+async function fetchRankingRows(table, columns, orderColumn) {
+  const rows = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await pointsClient.from(table).select(columns).order(orderColumn)
+      .range(offset, offset + pageSize - 1);
+    if (error) return { error };
+    rows.push(...data);
+    if (data.length < pageSize) return { data: rows };
+  }
+}
+
 async function loadPoints(silent = false) {
   if (pointsLoading) return;
   pointsLoading = true;
@@ -134,9 +172,9 @@ async function loadPoints(silent = false) {
   if (!sessionData.session) { pointsLoading = false; location.replace("index.html"); return; }
 
   const [pointsResult, studentsResult, achievementsResult, settingsResult] = await Promise.all([
-    pointsClient.from("student_achievement_points").select("student_id,achievement_id,points").order("achievement_id"),
-    pointsClient.from("students").select("id,last_name,first_name,class_name").order("id"),
-    pointsClient.from("achievements").select("id,event_date,event_end_date").order("id"),
+    fetchRankingRows("student_achievement_points", "student_id,achievement_id,points,result_category", "achievement_id"),
+    fetchRankingRows("students", "id,last_name,first_name,class_name", "id"),
+    fetchRankingRows("achievements", "id,event_date,event_end_date,direction", "id"),
     pointsClient.from("screen_leaderboard_settings").select("class_shift_map").maybeSingle()
   ]);
   const failed = [pointsResult, studentsResult, achievementsResult].find(result => result.error);
@@ -166,16 +204,18 @@ async function loadPoints(silent = false) {
   classShiftMap = settingsResult.error ? {} : AynaClass.normalizeShiftMap(settingsResult.data?.class_shift_map);
   fillClassFilter();
   fillShiftFilter();
+  fillDirectionFilter();
   rebuildPointRows();
   pointsLoading = false;
 }
 
 searchControl.addEventListener("input", renderPoints);
-[classControl, shiftControl, periodStartControl, periodEndControl].forEach(control => control.addEventListener("change", rebuildPointRows));
+[classControl, shiftControl, directionControl, periodStartControl, periodEndControl].forEach(control => control.addEventListener("change", rebuildPointRows));
 document.querySelector("#reset-points").addEventListener("click", () => {
   searchControl.value = "";
   classControl.value = "";
   shiftControl.value = "";
+  directionControl.value = "";
   periodStartControl.value = "";
   periodEndControl.value = "";
   rebuildPointRows();

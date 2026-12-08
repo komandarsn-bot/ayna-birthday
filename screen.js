@@ -341,13 +341,16 @@ function renderLeaderboard(slide) {
   const headingText = document.createElement("div");
   const title = document.createElement("h1");
   const studentWord = slide.top_count === 1 ? "ученик" : slide.top_count >= 2 && slide.top_count <= 4 ? "ученика" : "учеников";
-  title.textContent = `Топ-${slide.top_count} ${studentWord}`;
+  const directionRanking = slide.group_label.startsWith("Рейтинг по направлению: ");
+  const topLabel = `Топ-${slide.top_count} ${studentWord}`;
+  title.textContent = directionRanking ? slide.group_label : topLabel;
   const period = document.createElement("p");
-  period.textContent = slide.period_label + (slide.page_count > 1 ? ` · ${slide.page_index * 10 + 1}–${slide.page_index * 10 + slide.rows.length}` : "");
+  period.textContent = (directionRanking ? topLabel + " · " : "") + slide.period_label + (slide.page_count > 1 ? ` · ${slide.page_index * 10 + 1}–${slide.page_index * 10 + slide.rows.length}` : "");
   headingText.append(title, period);
   const classes = document.createElement("span");
   classes.textContent = slide.group_label;
-  heading.append(headingText, classes);
+  heading.append(headingText);
+  if (!directionRanking) heading.append(classes);
 
   const table = document.createElement("table");
   table.innerHTML = "<thead><tr><th>Место</th><th>Ученик</th><th>Класс</th><th>Наград</th><th>Баллы</th></tr></thead>";
@@ -513,6 +516,9 @@ function startSequence() {
 function updateLeaderboard(data) {
   const hadLeaderboardSlides = leaderboardSlides.length > 0;
   const groupKeys = Array.from(new Set(data.map(item => String(item.group_key || item.shift_number || "all"))));
+  if (groupKeys.every(key => /^\d+$/.test(key))) {
+    groupKeys.sort((a, b) => Number(a) - Number(b));
+  }
   const normalized = groupKeys.flatMap(function (groupKey) {
     const rows = data.filter(item => String(item.group_key || item.shift_number || "all") === groupKey);
     if (!rows.length) return [];
