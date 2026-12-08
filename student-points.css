@@ -71,7 +71,7 @@ button.secondary:hover { background: #eef3f1; }
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(210px, 1fr) repeat(4, minmax(135px, 175px)) auto;
+  grid-template-columns: minmax(170px, 1.25fr) repeat(5, minmax(118px, 1fr)) auto;
   align-items: end;
   gap: 14px;
   margin: 20px 0 12px;
