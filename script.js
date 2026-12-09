@@ -1195,7 +1195,7 @@ function organizeSettingsSections() {
       } else {
         body.append(section);
       }
-      mountedSection.querySelectorAll("details").forEach(function (details) {
+      mountedSection.querySelectorAll("details:not([data-preserve-disclosure])").forEach(function (details) {
         const summary = details.querySelector(":scope > summary");
         if (!summary) return;
         const staticSubsection = document.createElement("section");

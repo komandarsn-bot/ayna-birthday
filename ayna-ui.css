@@ -24,3 +24,26 @@
 @keyframes ayna-toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 560px) { .ayna-toast-region { top: 10px; right: 10px; width: calc(100vw - 20px); } .ayna-dialog__actions { flex-direction: column-reverse; } .ayna-dialog__actions button { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .ayna-toast { animation: none; } }
+#app-content #settings-panel .screen-access-row.tv-publication-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 12px 2px;
+}
+.tv-publication-heading h3 { margin: 0; font-size: 1rem; }
+.tv-publication-heading #tv-release-status { min-height: 0; margin: 4px 0 0; }
+.tv-publication-actions { display: flex; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+#app-content #settings-panel .tv-publication-card .tv-publication-actions button {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 12px;
+  white-space: normal;
+  line-height: 1.2;
+}
+.tv-publication-tools { border-top: 1px solid #e1e8e6; padding-top: 8px; }
+#settings-panel .tv-publication-tools > summary { display: list-item !important; cursor: pointer; color: #315d55; font-size: 13px; }
+.tv-publication-tools[open] .tv-publication-actions { margin-top: 8px; }
