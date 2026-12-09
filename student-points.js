@@ -88,7 +88,11 @@ function rebuildPointRows() {
       || normalized(a.first_name).localeCompare(normalized(b.first_name), "ru")
       || a.id.localeCompare(b.id, "en"));
 
-  pointRows = ranked.map((item, index) => ({ ...item, place: index + 1 }));
+  let place = 0;
+  pointRows = ranked.map((item, index) => {
+    if (item.total_points !== ranked[index - 1]?.total_points) place += 1;
+    return { ...item, place };
+  });
   renderPoints();
 }
 

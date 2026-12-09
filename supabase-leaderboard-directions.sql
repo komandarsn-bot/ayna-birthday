@@ -113,12 +113,13 @@ as $function$
       and prepared.total_points > 0
   ), ranked as (
     select filtered.*,
+      dense_rank() over (partition by filtered.group_key order by filtered.total_points desc) as place_number,
       row_number() over (
         partition by filtered.group_key
         order by filtered.total_points desc, filtered.prize_count desc, filtered.best_award_points desc,
           lower(btrim(filtered.last_name)) collate pg_catalog."ru-x-icu",
           lower(btrim(filtered.first_name)) collate pg_catalog."ru-x-icu", filtered.student_id
-      ) as place_number
+      ) as display_number
     from filtered
   )
   select ranked.group_key,
@@ -140,9 +141,9 @@ as $function$
     end,
     ranked.top_count
   from ranked
-  where ranked.place_number <= ranked.top_count
+  where ranked.display_number <= ranked.top_count
   order by case when ranked.group_mode = 'grade' then ranked.group_key::numeric end,
-    ranked.group_key, ranked.place_number;
+    ranked.group_key, ranked.display_number;
 $function$
 language sql security definer set search_path = public stable;
 
