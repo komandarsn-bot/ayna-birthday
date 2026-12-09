@@ -73,7 +73,7 @@
 
     <div class="admin-tabs" role="tablist" aria-label="Разделы личного кабинета">
       <button type="button" id="achievements-tab" role="tab" aria-selected="false" aria-controls="achievements-panel">Рейтинг учеников</button>
-      <button type="button" id="publications-tab" role="tab" aria-selected="false" aria-controls="publications-panel" tabindex="-1">Публикации</button>
+      <button type="button" id="publications-tab" role="tab" aria-selected="false" aria-controls="publications-panel" tabindex="-1">Объявления</button>
       <button type="button" id="birthdays-tab" role="tab" aria-selected="false" aria-controls="birthdays-panel" tabindex="-1">Дни рождения</button>
       <button type="button" id="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel" tabindex="-1">Настройки</button>
     </div>
@@ -131,10 +131,6 @@
       <div class="publication-visibility-row">
         <strong>Показ объявлений на ТВ</strong>
         <label class="tv-setting-toggle"><input type="checkbox" id="tv-announcements-enabled" checked><span>Показывать</span></label>
-      </div>
-      <div class="publication-visibility-row">
-        <strong>Показ событий на ТВ</strong>
-        <label class="tv-setting-toggle"><input type="checkbox" id="tv-events-enabled" checked><span>Показывать</span></label>
       </div>
       <button type="button" id="save-tv-content-settings" hidden>Сохранить</button>
       <span class="tv-auto-save-status" id="tv-publications-save-status" role="status" aria-live="polite"></span>
@@ -462,18 +458,11 @@
 
       <div class="news-form">
         <label>
-          Вид публикации
-          <select id="news-type">
-            <option value="story">Событие</option>
-            <option value="announcement">Объявление</option>
-          </select>
-        </label>
-        <label>
           Заголовок
           <input type="text" id="news-title" maxlength="160">
         </label>
         <label>
-          Текст публикации
+          Текст объявления
           <textarea id="news-body" maxlength="6000" rows="7"></textarea>
           <small>Чтобы выделить текст жирным, поставьте звёздочки: *важный текст*</small>
         </label>
@@ -498,7 +487,7 @@
           <input type="text" id="news-qr-text" maxlength="240">
         </label>
         <label>
-          Сколько дней показывать публикацию
+          Сколько дней показывать объявление
           <input type="number" id="news-active-days" min="1" max="365" value="7">
         </label>
       </div>
@@ -510,10 +499,10 @@
       <p id="news-message"></p>
 
       <div class="news-list-header">
-        <h3>Опубликованные материалы</h3>
+        <h3>Список объявлений</h3>
         <button type="button" id="load-news-button">Обновить список</button>
       </div>
-      <div id="news-list"><p>Загрузка публикаций…</p></div>
+      <div id="news-list"><p>Загрузка объявлений…</p></div>
     </section>
     </div>
 
@@ -739,10 +728,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="class-name.js?v=1"></script>
-    <script src="admin-i18n.js?v=23"></script>
+    <script src="admin-i18n.js?v=24"></script>
     <script src="ayna-ui.js?v=2"></script>
     <script src="google-ranking.js?v=3"></script>
-    <script src="script.js?v=121"></script>
+    <script src="script.js?v=122"></script>
     <script src="top-table-scroll.js?v=1"></script>
   </body>
 </html>

@@ -74,7 +74,6 @@ const tvLogoMessage = document.querySelector("#tv-logo-message");
 
 const tvBirthdaysEnabled = document.querySelector("#tv-birthdays-enabled");
 const tvAnnouncementsEnabled = document.querySelector("#tv-announcements-enabled");
-const tvEventsEnabled = document.querySelector("#tv-events-enabled");
 const tvLeaderboardEnabled = document.querySelector("#tv-leaderboard-enabled");
 const tvAutoSaveStatuses = ["#tv-publications-save-status", "#tv-birthdays-save-status", "#tv-ranking-save-status"]
   .map(selector => document.querySelector(selector));
@@ -185,7 +184,6 @@ function fillDefaultQuarterDates() {
 }
 
 const newsTitle = document.querySelector("#news-title");
-const newsType = document.querySelector("#news-type");
 const newsBody = document.querySelector("#news-body");
 const newsImage = document.querySelector("#news-image");
 const newsPhotoCount = document.querySelector("#news-photo-count");
@@ -532,7 +530,6 @@ function resetNewsForm() {
   selectedNewsPhotos = [];
   replaceNewsPhotos.checked = false;
   updateNewsPhotoSelection();
-  newsType.value = "story";
   newsTitle.value = "";
   newsBody.value = "";
   newsImage.value = "";
@@ -777,7 +774,6 @@ async function loadTvLeaderboardSettings() {
     tvLeaderboardEnabled.checked = data.is_enabled;
     tvBirthdaysEnabled.checked = data.show_birthdays !== false;
     tvAnnouncementsEnabled.checked = data.show_announcements !== false;
-    tvEventsEnabled.checked = data.show_events !== false;
     tvLeaderboardPeriod.value = data.period_type;
     tvLeaderboardTopCount.value = data.top_count ?? 10;
     tvLeaderboardGroupMode.value = data.group_mode || "all";
@@ -1036,8 +1032,7 @@ async function saveTvSettings(event) {
       Object.assign(settings, {
         is_enabled: tvLeaderboardEnabled.checked,
         show_birthdays: tvBirthdaysEnabled.checked,
-        show_announcements: tvAnnouncementsEnabled.checked,
-        show_events: tvEventsEnabled.checked
+        show_announcements: tvAnnouncementsEnabled.checked
       });
     }
     const { error: initError } = await AynaUI.withTimeout(supabaseClient
@@ -1048,7 +1043,7 @@ async function saveTvSettings(event) {
       .from("screen_leaderboard_settings")
       .update(settings)
       .eq("user_id", userId)
-      .select("period_type,top_count,group_mode,selected_groups,class_shift_map,is_enabled,show_birthdays,show_announcements,show_events")
+      .select("period_type,top_count,group_mode,selected_groups,class_shift_map,is_enabled,show_birthdays,show_announcements")
       .single(), 20000);
     if (error && /top_count/i.test(error.message || "")) {
       throw new Error("Сначала выполните supabase-leaderboard-top-count-update.sql в Supabase");
@@ -1065,7 +1060,7 @@ async function saveTvSettings(event) {
       throw new Error("Не удалось подтвердить сохранение настроек рейтинга");
     }
     if (isClassShifts && !sameShiftMap) throw new Error("Не удалось подтвердить сохранение классов и смен");
-    if (isContent && ["is_enabled", "show_birthdays", "show_announcements", "show_events"].some(key => saved[key] !== settings[key])) {
+    if (isContent && ["is_enabled", "show_birthdays", "show_announcements"].some(key => saved[key] !== settings[key])) {
       throw new Error("Не удалось подтвердить сохранение показа на ТВ");
     }
     if (isRanking) {
@@ -1110,7 +1105,7 @@ async function saveTvSettings(event) {
 }
 
 saveTvContentSettingsButton.addEventListener("click", saveTvSettings);
-[tvBirthdaysEnabled, tvAnnouncementsEnabled, tvEventsEnabled, tvLeaderboardEnabled].forEach(function (checkbox) {
+[tvBirthdaysEnabled, tvAnnouncementsEnabled, tvLeaderboardEnabled].forEach(function (checkbox) {
   checkbox.addEventListener("change", function () {
     tvContentChangeVersion += 1;
     const status = checkbox.closest(".settings-inline-visibility")?.querySelector(".tv-auto-save-status");
@@ -1138,7 +1133,7 @@ function organizeSettingsSections() {
   const groups = [
     ["Общие", [".screen-access-row", ".tv-logo-manager", ".school-schedule-manager", ".school-base-manager"]],
     ["Рейтинг", [".achievement-upload-card:not(#achievement-export-panel)", ".scoring-manager", "#achievement-export-panel", ".tv-ranking-visibility-manager", ".tv-ranking-manager", ".tv-class-shifts-manager", ".tv-quarter-manager"]],
-    ["Публикации", [".tv-publications-manager"]],
+    ["Объявления", [".tv-publications-manager"]],
     ["Дни рождения", [".tv-birthdays-manager"]]
   ];
   function showCategory(selectedCategory) {
@@ -1522,7 +1517,7 @@ saveScoringSettingsButton.addEventListener("click", async function () {
 
 loadNewsButton.addEventListener("click", async function () {
   newsList.textContent = "Загрузка...";
-  const { data: news, error } = await supabaseClient
+  const { data, error } = await supabaseClient
     .from("news")
     .select("id, title, body, image_path, image_paths, link_url, qr_text, expires_at, is_published, created_at")
     .order("created_at", { ascending: false });
@@ -1532,9 +1527,13 @@ loadNewsButton.addEventListener("click", async function () {
     return;
   }
 
+  const news = data.filter(item => {
+    const [firstImage] = getNewsImagePaths(item);
+    return !firstImage || firstImage.includes("/announcement-");
+  });
   newsList.replaceChildren();
   if (news.length === 0) {
-    newsList.textContent = "Публикаций пока нет";
+    newsList.textContent = "Объявлений пока нет";
     return;
   }
 
@@ -1602,7 +1601,6 @@ loadNewsButton.addEventListener("click", async function () {
       selectedNewsPhotos = [];
       replaceNewsPhotos.checked = false;
       updateNewsPhotoSelection();
-      newsType.value = !imagePaths.length || /\/announcement-/.test(imagePaths[0]) ? "announcement" : "story";
       newsTitle.value = item.title || "";
       newsBody.value = item.body || "";
       newsImage.value = "";
@@ -1614,7 +1612,7 @@ loadNewsButton.addEventListener("click", async function () {
       newsActiveDays.value = String(Math.min(365, remainingDays));
       addNewsButton.textContent = "Сохранить изменения";
       cancelNewsEditButton.hidden = false;
-      newsMessage.textContent = "Редактируется публикация «" + item.title + "»";
+      newsMessage.textContent = "Редактируется объявление «" + item.title + "»";
       newsTitle.scrollIntoView({ behavior: "smooth", block: "center" });
       newsTitle.focus({ preventScroll: true });
     });
@@ -1623,7 +1621,7 @@ loadNewsButton.addEventListener("click", async function () {
     deleteButton.classList.add("delete-button");
     deleteButton.textContent = "Удалить";
     deleteButton.addEventListener("click", async function () {
-      if (!(await AynaUI.confirm("Удалить публикацию «" + item.title + "»?", { danger: true }))) return;
+      if (!(await AynaUI.confirm("Удалить объявление «" + item.title + "»?", { danger: true }))) return;
       deleteButton.disabled = true;
 
       const { error: deleteError } = await supabaseClient
@@ -1641,7 +1639,7 @@ loadNewsButton.addEventListener("click", async function () {
       }
       row.remove();
       if (editingNewsId === item.id) resetNewsForm();
-      if (!newsList.children.length) newsList.textContent = "Публикаций пока нет";
+      if (!newsList.children.length) newsList.textContent = "Объявлений пока нет";
     });
 
     const toggleButton = document.createElement("button");
@@ -1678,12 +1676,10 @@ loadNewsButton.addEventListener("click", async function () {
 
 addNewsButton.addEventListener("click", async function () {
   const title = newsTitle.value.trim();
-  const isAnnouncement = newsType.value === "announcement";
   const body = newsBody.value.trim();
   const files = [...selectedNewsPhotos];
   const savedPaths = editingNewsImagePaths;
-  const changesType = savedPaths.length > 0 && isAnnouncement !== /\/announcement-/.test(savedPaths[0]);
-  const replacePhotos = replaceNewsPhotos.checked || changesType;
+  const replacePhotos = replaceNewsPhotos.checked;
   const retainedPaths = replacePhotos ? [] : savedPaths;
   const linkUrl = newsLink.value.trim();
   const qrText = newsQrText.value.trim();
@@ -1694,23 +1690,13 @@ addNewsButton.addEventListener("click", async function () {
     return;
   }
 
-  if (!isAnnouncement && !files.length && !editingNewsImagePaths.length) {
-    newsMessage.textContent = "Для материала выберите хотя бы одну фотографию";
-    return;
-  }
-
-  if (!files.length && changesType) {
-    newsMessage.textContent = "При изменении вида публикации выберите фотографию заново";
-    return;
-  }
-
   if (!files.length && replacePhotos && savedPaths.length) {
     newsMessage.textContent = "Выберите новые фотографии для замены";
     return;
   }
 
   if (retainedPaths.length + files.length > 8) {
-    newsMessage.textContent = "Для одной публикации можно выбрать не больше 8 фотографий";
+    newsMessage.textContent = "Для одного объявления можно выбрать не больше 8 фотографий";
     return;
   }
 
@@ -1756,7 +1742,7 @@ addNewsButton.addEventListener("click", async function () {
       const file = files[index];
       if (file.size > NEWS_PHOTO_MAX_BYTES) newsMessage.textContent = `Уменьшаем фото «${file.name}»…`;
       const photo = await prepareNewsPhoto(file);
-      const imagePath = userId + "/" + (isAnnouncement ? "announcement-" : "") + crypto.randomUUID() + "." + NEWS_PHOTO_EXTENSIONS[photo.type];
+      const imagePath = userId + "/announcement-" + crypto.randomUUID() + "." + NEWS_PHOTO_EXTENSIONS[photo.type];
       newsMessage.textContent = `Загружаем фотографию ${index + 1} из ${files.length}...`;
       const { error: uploadError } = await supabaseClient.storage
         .from("news-images")
@@ -1767,7 +1753,7 @@ addNewsButton.addEventListener("click", async function () {
       uploadedPaths.push(imagePath);
     }
 
-    newsMessage.textContent = editingNewsId ? "Сохраняем изменения..." : "Сохраняем публикацию...";
+    newsMessage.textContent = editingNewsId ? "Сохраняем изменения..." : "Сохраняем объявление...";
     const publicationData = {
       title: title,
       body: body,
@@ -1806,7 +1792,7 @@ addNewsButton.addEventListener("click", async function () {
 
     const wasEditing = Boolean(editingNewsId);
     resetNewsForm();
-    newsMessage.textContent = wasEditing ? "Изменения сохранены" : "Публикация добавлена";
+    newsMessage.textContent = wasEditing ? "Изменения сохранены" : "Объявление добавлено";
     loadNewsButton.click();
   } catch (error) {
     if (uploadedPaths.length) {
