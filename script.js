@@ -453,6 +453,12 @@ syncAchievementStageOptions();
 let editingNewsId = null;
 let editingNewsImagePaths = [];
 let selectedNewsPhotos = [];
+const NEWS_PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+const NEWS_PHOTO_EXTENSIONS = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp"
+};
 
 function updateNewsPhotoSelection() {
   const savedCount = editingNewsImagePaths.length;
@@ -491,6 +497,33 @@ function getNewsImagePaths(item) {
     return item.image_paths.filter(Boolean);
   }
   return item.image_path ? [item.image_path] : [];
+}
+
+async function prepareNewsPhoto(file) {
+  if (file.size <= NEWS_PHOTO_MAX_BYTES) return file;
+
+  const size = file.size.toLocaleString("ru-RU");
+  try {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    try {
+      for (const maxDimension of [2560, 1600]) {
+        const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const photo = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.86));
+        if (photo?.size > 0 && photo.size <= NEWS_PHOTO_MAX_BYTES && NEWS_PHOTO_EXTENSIONS[photo.type]) {
+          return photo;
+        }
+      }
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    // The message below also covers files the browser cannot decode.
+  }
+  throw new Error(`Не удалось уменьшить фото «${file.name}» (${size} байт) до 8 МБ.`);
 }
 
 function resetNewsForm() {
@@ -1701,17 +1734,9 @@ addNewsButton.addEventListener("click", async function () {
     return;
   }
 
-  const allowedTypes = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp"
-  };
-  if (files.some(file => !allowedTypes[file.type])) {
-    newsMessage.textContent = "Можно загрузить только JPG, PNG или WebP";
-    return;
-  }
-  if (files.some(file => file.size > 8 * 1024 * 1024)) {
-    newsMessage.textContent = "Каждая фотография должна быть не больше 8 МБ";
+  const unsupportedFile = files.find(file => !NEWS_PHOTO_EXTENSIONS[file.type]);
+  if (unsupportedFile) {
+    newsMessage.textContent = `Формат файла «${unsupportedFile.name}» не поддерживается. Выберите JPG, PNG или WebP.`;
     return;
   }
 
@@ -1729,12 +1754,16 @@ addNewsButton.addEventListener("click", async function () {
   try {
     for (let index = 0; index < files.length; index += 1) {
       const file = files[index];
-      const imagePath = userId + "/" + (isAnnouncement ? "announcement-" : "") + crypto.randomUUID() + "." + allowedTypes[file.type];
+      if (file.size > NEWS_PHOTO_MAX_BYTES) newsMessage.textContent = `Уменьшаем фото «${file.name}»…`;
+      const photo = await prepareNewsPhoto(file);
+      const imagePath = userId + "/" + (isAnnouncement ? "announcement-" : "") + crypto.randomUUID() + "." + NEWS_PHOTO_EXTENSIONS[photo.type];
       newsMessage.textContent = `Загружаем фотографию ${index + 1} из ${files.length}...`;
       const { error: uploadError } = await supabaseClient.storage
         .from("news-images")
-        .upload(imagePath, file, { cacheControl: "3600", upsert: false });
-      if (uploadError) throw uploadError;
+        .upload(imagePath, photo, { contentType: photo.type, cacheControl: "3600", upsert: false });
+      if (uploadError) {
+        throw new Error(`Фото «${file.name}» (${photo.size.toLocaleString("ru-RU")} байт): ${uploadError.message}`);
+      }
       uploadedPaths.push(imagePath);
     }
 
