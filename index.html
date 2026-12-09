@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Панель управления - Ayna</title>
     <link rel="icon" href="ayna-favicon-v2.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="ayna-ui.css?v=5">
+    <link rel="stylesheet" href="ayna-ui.css?v=6">
     <link rel="stylesheet" href="style.css?v=136">
   </head>
 
@@ -478,9 +478,17 @@
           <small>Чтобы выделить текст жирным, поставьте звёздочки: *важный текст*</small>
         </label>
         <label id="news-image-field">
-          Фотографии (до 8; при редактировании можно оставить пустым)
+          Фотографии (до 8)
           <input type="file" id="news-image" accept="image/jpeg,image/png,image/webp" multiple>
         </label>
+        <p id="news-photo-count" class="form-hint" role="status" hidden></p>
+        <div id="news-photo-actions" hidden>
+          <button type="button" id="clear-news-photos" class="secondary-button" hidden>Сбросить выбранные фото</button>
+          <label id="replace-news-photos-field" hidden>
+            <input type="checkbox" id="replace-news-photos">
+            Заменить сохранённые фото
+          </label>
+        </div>
         <label>
           Ссылка для QR-кода (необязательно)
           <input type="url" id="news-link">
@@ -731,10 +739,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="class-name.js?v=1"></script>
-    <script src="admin-i18n.js?v=22"></script>
+    <script src="admin-i18n.js?v=23"></script>
     <script src="ayna-ui.js?v=2"></script>
     <script src="google-ranking.js?v=3"></script>
-    <script src="script.js?v=119"></script>
+    <script src="script.js?v=120"></script>
     <script src="top-table-scroll.js?v=1"></script>
   </body>
 </html>

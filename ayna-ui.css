@@ -24,3 +24,5 @@
 @keyframes ayna-toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 560px) { .ayna-toast-region { top: 10px; right: 10px; width: calc(100vw - 20px); } .ayna-dialog__actions { flex-direction: column-reverse; } .ayna-dialog__actions button { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .ayna-toast { animation: none; } }
+#news-photo-actions [hidden] { display: none; }
+#news-photo-actions label:not([hidden]) { display: flex; align-items: center; gap: 8px; }

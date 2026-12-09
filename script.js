@@ -188,6 +188,11 @@ const newsTitle = document.querySelector("#news-title");
 const newsType = document.querySelector("#news-type");
 const newsBody = document.querySelector("#news-body");
 const newsImage = document.querySelector("#news-image");
+const newsPhotoCount = document.querySelector("#news-photo-count");
+const newsPhotoActions = document.querySelector("#news-photo-actions");
+const clearNewsPhotosButton = document.querySelector("#clear-news-photos");
+const replaceNewsPhotos = document.querySelector("#replace-news-photos");
+const replaceNewsPhotosField = document.querySelector("#replace-news-photos-field");
 const newsLink = document.querySelector("#news-link");
 const newsQrText = document.querySelector("#news-qr-text");
 const newsActiveDays = document.querySelector("#news-active-days");
@@ -447,6 +452,33 @@ syncAchievementStageOptions();
 
 let editingNewsId = null;
 let editingNewsImagePaths = [];
+let selectedNewsPhotos = [];
+
+function updateNewsPhotoSelection() {
+  const savedCount = editingNewsImagePaths.length;
+  const selectedCount = selectedNewsPhotos.length;
+  newsPhotoCount.hidden = !savedCount && !selectedCount;
+  newsPhotoCount.textContent = `Сохранено: ${savedCount} · Выбрано: ${selectedCount} · Максимум: 8`;
+  newsPhotoActions.hidden = newsPhotoCount.hidden;
+  clearNewsPhotosButton.hidden = !selectedCount;
+  replaceNewsPhotosField.hidden = !savedCount;
+}
+
+newsImage.addEventListener("change", () => {
+  for (const file of newsImage.files) {
+    const alreadySelected = selectedNewsPhotos.some(photo =>
+      photo.name === file.name && photo.size === file.size && photo.lastModified === file.lastModified
+    );
+    if (!alreadySelected) selectedNewsPhotos.push(file);
+  }
+  newsImage.value = "";
+  updateNewsPhotoSelection();
+});
+
+clearNewsPhotosButton.addEventListener("click", () => {
+  selectedNewsPhotos = [];
+  updateNewsPhotoSelection();
+});
 
 function getNewsImageUrl(imagePath) {
   return supabaseClient.storage
@@ -464,6 +496,9 @@ function getNewsImagePaths(item) {
 function resetNewsForm() {
   editingNewsId = null;
   editingNewsImagePaths = [];
+  selectedNewsPhotos = [];
+  replaceNewsPhotos.checked = false;
+  updateNewsPhotoSelection();
   newsType.value = "story";
   newsTitle.value = "";
   newsBody.value = "";
@@ -1531,6 +1566,9 @@ loadNewsButton.addEventListener("click", async function () {
     editButton.addEventListener("click", function () {
       editingNewsId = item.id;
       editingNewsImagePaths = imagePaths;
+      selectedNewsPhotos = [];
+      replaceNewsPhotos.checked = false;
+      updateNewsPhotoSelection();
       newsType.value = !imagePaths.length || /\/announcement-/.test(imagePaths[0]) ? "announcement" : "story";
       newsTitle.value = item.title || "";
       newsBody.value = item.body || "";
@@ -1609,7 +1647,11 @@ addNewsButton.addEventListener("click", async function () {
   const title = newsTitle.value.trim();
   const isAnnouncement = newsType.value === "announcement";
   const body = newsBody.value.trim();
-  const files = Array.from(newsImage.files);
+  const files = [...selectedNewsPhotos];
+  const savedPaths = editingNewsImagePaths;
+  const changesType = savedPaths.length > 0 && isAnnouncement !== /\/announcement-/.test(savedPaths[0]);
+  const replacePhotos = replaceNewsPhotos.checked || changesType;
+  const retainedPaths = replacePhotos ? [] : savedPaths;
   const linkUrl = newsLink.value.trim();
   const qrText = newsQrText.value.trim();
   const activeDays = Number(newsActiveDays.value);
@@ -1624,13 +1666,17 @@ addNewsButton.addEventListener("click", async function () {
     return;
   }
 
-  if (!files.length && editingNewsImagePaths.length &&
-      isAnnouncement !== /\/announcement-/.test(editingNewsImagePaths[0])) {
+  if (!files.length && changesType) {
     newsMessage.textContent = "При изменении вида публикации выберите фотографию заново";
     return;
   }
 
-  if (files.length > 8) {
+  if (!files.length && replacePhotos && savedPaths.length) {
+    newsMessage.textContent = "Выберите новые фотографии для замены";
+    return;
+  }
+
+  if (retainedPaths.length + files.length > 8) {
     newsMessage.textContent = "Для одной публикации можно выбрать не больше 8 фотографий";
     return;
   }
@@ -1702,8 +1748,9 @@ addNewsButton.addEventListener("click", async function () {
     };
 
     if (uploadedPaths.length) {
-      publicationData.image_path = uploadedPaths[0];
-      publicationData.image_paths = uploadedPaths;
+      const imagePaths = [...retainedPaths, ...uploadedPaths];
+      publicationData.image_path = imagePaths[0];
+      publicationData.image_paths = imagePaths;
     }
 
     let saveError;
@@ -1721,10 +1768,10 @@ addNewsButton.addEventListener("click", async function () {
 
     if (saveError) throw saveError;
 
-    if (editingNewsId && uploadedPaths.length && editingNewsImagePaths.length) {
+    if (replacePhotos && uploadedPaths.length && savedPaths.length) {
       const { error: oldImagesError } = await supabaseClient.storage
         .from("news-images")
-        .remove(editingNewsImagePaths);
+        .remove(savedPaths);
       if (oldImagesError) console.warn("Не удалось удалить старые фотографии", oldImagesError.message);
     }
 
