@@ -398,7 +398,7 @@ function scheduleNextSlide(imageLoadDeadline = Date.now() + 10000) {
       slideTimer = setTimeout(() => scheduleNextSlide(imageLoadDeadline), 100);
       return;
     }
-    duration = 3000;
+    duration = Math.max(3000, 15000 / currentNews.slide_count);
   }
   if (currentSlide && currentSlide.type === "qr") duration = 10000;
   if (activeKind === "leaderboard") duration = 15000;
