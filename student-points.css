@@ -132,6 +132,39 @@ th:nth-child(3), td:nth-child(3) { text-align: center; }
 th.points { color: #fff; font-size: 13px; font-weight: 650; }
 .empty-state { padding: 44px 20px; text-align: center; color: #70807c; }
 
+.points-detail-trigger {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: #17463f;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.points-detail-trigger:hover { background: transparent; color: #286c60; transform: none; }
+.points-detail-trigger:focus-visible { outline: 2px solid #39796e; outline-offset: 4px; }
+.points-detail.ayna-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+}
+.points-detail[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.points-detail .ayna-dialog__body { overflow-y: auto; }
+.points-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.points-detail-header h2 { overflow-wrap: anywhere; }
+.points-detail-total { flex: 0 0 auto; display: grid; gap: 2px; padding: 8px 12px; border-radius: 8px; background: #edf4f1; text-align: right; }
+.points-detail-total span { color: #45615b; font-size: 12px; }
+.points-detail-total strong { line-height: 1; font-size: 25px; font-variant-numeric: tabular-nums; }
+.points-detail h3 { margin: 24px 0 8px; font-size: 14px; }
+.points-detail-entries { margin: 0; padding: 0; list-style: none; }
+.points-detail-entries li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #e1e7e5; overflow-wrap: anywhere; }
+.points-detail-entries p { margin: 4px 0 0; color: #526963; font-size: 13px; line-height: 1.4; }
+.points-detail-value { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+
 @media (max-width: 700px) {
   .page-header { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 16px; }
   .page-header img { display: none; }

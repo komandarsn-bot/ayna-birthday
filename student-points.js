@@ -8,6 +8,11 @@ const classControl = document.querySelector("#class-filter");
 const shiftControl = document.querySelector("#shift-filter");
 const periodStartControl = document.querySelector("#period-start");
 const periodEndControl = document.querySelector("#period-end");
+const pointsDetail = document.querySelector("#student-points-detail");
+const pointsDetailTitle = document.querySelector("#points-detail-title");
+const pointsDetailClass = document.querySelector("#points-detail-class");
+const pointsDetailTotal = document.querySelector("#points-detail-total");
+const pointsDetailEntries = document.querySelector("#points-detail-entries");
 let pointRows = [];
 let pointEntries = [];
 let students = [];
@@ -67,9 +72,10 @@ function rebuildPointRows() {
     if (!student || !matchesShift(student.class_name) || !matchesPeriod(entry)) return;
     if (directionControl.value && directionKey(achievementsById.get(entry.achievement_id)?.direction) !== directionControl.value) return;
     if (classControl.value && student.class_name !== classControl.value) return;
-    const total = totals.get(student.id) || { total_points: 0, prize_count: 0, best_award_points: 0 };
+    const total = totals.get(student.id) || { total_points: 0, prize_count: 0, best_award_points: 0, entries: [] };
     const points = Number(entry.points) || 0;
     total.total_points += points;
+    total.entries.push(entry);
     total.best_award_points = Math.max(total.best_award_points, points);
     if (prizeCategories.has(entry.result_category)) {
       total.prize_count += 1;
@@ -93,11 +99,48 @@ function rebuildPointRows() {
     return { ...item, place };
   });
   renderPoints();
+  if (pointsDetail.open) {
+    const item = pointRows.find(row => row.id === pointsDetail.dataset.studentId);
+    if (item) renderPointsDetail(item);
+    else pointsDetail.close();
+  }
 }
 
 function visibleRows() {
   const search = normalized(searchControl.value);
   return pointRows.filter(item => !search || normalized(`${item.last_name} ${item.first_name} ${item.class_name}`).includes(search));
+}
+
+function renderPointsDetail(item) {
+  pointsDetailTitle.textContent = `${item.last_name} ${item.first_name}`;
+  pointsDetailClass.textContent = item.class_name || "";
+  pointsDetailTotal.textContent = item.total_points;
+
+  const entries = item.entries.map(entry => {
+    const achievement = achievementsById.get(entry.achievement_id);
+    return { entry, achievement, date: achievement?.event_date || achievement?.event_end_date || "" };
+  }).sort((a, b) => b.date.localeCompare(a.date) || Number(b.entry.points) - Number(a.entry.points));
+
+  pointsDetailEntries.replaceChildren(...entries.map(({ entry, achievement, date }) => {
+    const row = document.createElement("li");
+    const content = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = achievement?.event_name || achievement?.direction || "Достижение";
+    const details = document.createElement("p");
+    const direction = achievement?.direction;
+    details.textContent = [
+      direction && direction !== title.textContent && direction,
+      entry.event_stage,
+      entry.result_name || entry.result_category,
+      date && date.split("-").reverse().join(".")
+    ].filter(Boolean).join(" · ");
+    const points = document.createElement("strong");
+    points.className = "points-detail-value";
+    points.textContent = `+${Number(entry.points) || 0}`;
+    content.append(title, details);
+    row.append(content, points);
+    return row;
+  }));
 }
 
 function renderPoints() {
@@ -123,7 +166,18 @@ function renderPoints() {
     place.textContent = item.place;
     const name = document.createElement("td");
     name.className = "student-name";
-    name.textContent = `${item.last_name} ${item.first_name}`;
+    const detailButton = document.createElement("button");
+    detailButton.type = "button";
+    detailButton.className = "points-detail-trigger";
+    detailButton.dataset.studentId = item.id;
+    detailButton.setAttribute("aria-haspopup", "dialog");
+    detailButton.textContent = `${item.last_name} ${item.first_name}`;
+    detailButton.addEventListener("click", () => {
+      pointsDetail.dataset.studentId = item.id;
+      renderPointsDetail(item);
+      pointsDetail.showModal();
+    });
+    name.append(detailButton);
     const classCell = document.createElement("td");
     classCell.textContent = item.class_name || "—";
     const points = document.createElement("td");
@@ -172,9 +226,9 @@ async function loadPoints(silent = false) {
   if (!sessionData.session) { pointsLoading = false; location.replace("index.html"); return; }
 
   const [pointsResult, studentsResult, achievementsResult, settingsResult] = await Promise.all([
-    fetchRankingRows("student_achievement_points", "student_id,achievement_id,points,result_category", "achievement_id"),
+    fetchRankingRows("student_achievement_points", "student_id,achievement_id,points,event_stage,result_name,result_category", "achievement_id"),
     fetchRankingRows("students", "id,last_name,first_name,class_name", "id"),
-    fetchRankingRows("achievements", "id,event_date,event_end_date,direction", "id"),
+    fetchRankingRows("achievements", "id,event_name,event_date,event_end_date,direction", "id"),
     pointsClient.from("screen_leaderboard_settings").select("class_shift_map").maybeSingle()
   ]);
   const failed = [pointsResult, studentsResult, achievementsResult].find(result => result.error);
@@ -210,6 +264,10 @@ async function loadPoints(silent = false) {
 }
 
 searchControl.addEventListener("input", renderPoints);
+pointsDetail.addEventListener("close", () => {
+  const trigger = tableContainer.querySelector(`.points-detail-trigger[data-student-id="${CSS.escape(pointsDetail.dataset.studentId)}"]`);
+  (trigger || searchControl).focus();
+});
 [classControl, shiftControl, directionControl, periodStartControl, periodEndControl].forEach(control => control.addEventListener("change", rebuildPointRows));
 document.querySelector("#reset-points").addEventListener("click", () => {
   searchControl.value = "";
