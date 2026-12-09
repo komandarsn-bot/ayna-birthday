@@ -67,9 +67,8 @@ function rebuildPointRows() {
     if (!student || !matchesShift(student.class_name) || !matchesPeriod(entry)) return;
     if (directionControl.value && directionKey(achievementsById.get(entry.achievement_id)?.direction) !== directionControl.value) return;
     if (classControl.value && student.class_name !== classControl.value) return;
-    const total = totals.get(student.id) || { achievements_count: 0, total_points: 0, prize_count: 0, best_award_points: 0 };
+    const total = totals.get(student.id) || { total_points: 0, prize_count: 0, best_award_points: 0 };
     const points = Number(entry.points) || 0;
-    total.achievements_count += 1;
     total.total_points += points;
     total.best_award_points = Math.max(total.best_award_points, points);
     if (prizeCategories.has(entry.result_category)) {
@@ -115,7 +114,7 @@ function renderPoints() {
   }
 
   const table = document.createElement("table");
-  table.innerHTML = `<thead><tr><th class="place">Место</th><th>Ученик</th><th>Класс</th><th class="achievements-column">Достижений</th><th class="points">Баллы</th></tr></thead>`;
+  table.innerHTML = `<thead><tr><th class="place">Место</th><th>Ученик</th><th>Класс</th><th class="points">Баллы</th></tr></thead>`;
   const body = document.createElement("tbody");
   rows.forEach(item => {
     const row = document.createElement("tr");
@@ -127,13 +126,10 @@ function renderPoints() {
     name.textContent = `${item.last_name} ${item.first_name}`;
     const classCell = document.createElement("td");
     classCell.textContent = item.class_name || "—";
-    const count = document.createElement("td");
-    count.className = "achievements-column";
-    count.textContent = item.achievements_count;
     const points = document.createElement("td");
     points.className = "points";
     points.textContent = item.total_points;
-    row.append(place, name, classCell, count, points);
+    row.append(place, name, classCell, points);
     body.append(row);
   });
   table.append(body);

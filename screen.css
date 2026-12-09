@@ -121,7 +121,7 @@ body {
 .news-slide.is-leaving { animation: card-disappear 0.65s ease both; }
 
 .leaderboard-slide {
-  width: min(800px, 96%);
+  width: min(720px, 96%);
   height: auto;
   max-height: 100%;
   min-height: 0;
@@ -166,11 +166,11 @@ body {
   font-size: clamp(15px, 1.1vw, 21px);
   font-weight: 700;
 }
-.leaderboard-slide table { width: 100%; height: auto; border-collapse: collapse; table-layout: auto; }
+.leaderboard-slide table { width: 100%; height: auto; border-collapse: collapse; table-layout: fixed; }
 .leaderboard-slide th,
 .leaderboard-slide td {
   height: clamp(44px, 4.8vh, 56px);
-  padding: clamp(7px, .8vh, 10px) clamp(9px, .8vw, 14px);
+  padding: clamp(7px, .8vh, 10px) clamp(5px, .7vw, 12px);
   border: 0;
   color: #244943;
   font-size: clamp(15px, 1.25vw, 23px);
@@ -202,9 +202,7 @@ body {
   background: #fff8f3;
   color: #244943;
 }
-.leaderboard-slide tbody tr.rank-gold td:nth-child(5),
-.leaderboard-slide tbody tr.rank-silver td:nth-child(5),
-.leaderboard-slide tbody tr.rank-bronze td:nth-child(5) { font-weight: 800; }
+.leaderboard-slide tbody tr:is(.rank-gold, .rank-silver, .rank-bronze) td:last-child { font-weight: 800; }
 .leaderboard-slide .rank-badge {
   display: inline-flex;
   align-items: center;
@@ -224,12 +222,11 @@ body {
   align-items: flex-start;
   padding-top: clamp(12px, 2vh, 24px);
 }
-.leaderboard-slide th:nth-child(1), .leaderboard-slide td:nth-child(1) { width: 12%; text-align: center; white-space: nowrap; }
-.leaderboard-slide th:nth-child(2), .leaderboard-slide td:nth-child(2) { width: 40%; }
-.leaderboard-slide th:nth-child(3), .leaderboard-slide td:nth-child(3),
-.leaderboard-slide th:nth-child(4), .leaderboard-slide td:nth-child(4),
-.leaderboard-slide th:nth-child(5), .leaderboard-slide td:nth-child(5) { width: 16%; text-align: center; white-space: nowrap; }
-.leaderboard-slide th:nth-child(5) { font-weight: 650; }
+.leaderboard-slide th:first-child { width: clamp(52px, 6vw, 76px); }
+.leaderboard-slide th:nth-child(3) { width: clamp(58px, 7vw, 90px); }
+.leaderboard-slide th:last-child { width: clamp(58px, 7vw, 90px); }
+.leaderboard-slide :is(th, td):not(:nth-child(2)) { text-align: center; }
+.leaderboard-slide td:nth-child(2) { overflow-wrap: anywhere; }
 
 .news-photo {
   position: relative;

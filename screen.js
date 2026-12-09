@@ -349,14 +349,14 @@ function renderLeaderboard(slide) {
   if (!directionRanking) heading.append(classes);
 
   const table = document.createElement("table");
-  table.innerHTML = "<thead><tr><th>Место</th><th>Ученик</th><th>Класс</th><th>Наград</th><th>Баллы</th></tr></thead>";
+  table.innerHTML = "<thead><tr><th>Место</th><th>Ученик</th><th>Класс</th><th>Баллы</th></tr></thead>";
   const body = document.createElement("tbody");
   slide.rows.forEach(function (item) {
     const row = document.createElement("tr");
     if (item.place_number === 1) row.classList.add("rank-gold");
     if (item.place_number === 2) row.classList.add("rank-silver");
     if (item.place_number === 3) row.classList.add("rank-bronze");
-    [item.place_number, item.student_name, item.class_name, item.achievements_count, item.total_points].forEach(function (value, index) {
+    [item.place_number, item.student_name, item.class_name, item.total_points].forEach(function (value, index) {
       const cell = document.createElement("td");
       if (index === 0 && item.place_number <= 3) {
         const badge = document.createElement("span");
@@ -518,7 +518,6 @@ function updateLeaderboard(data) {
         place_number: Number(item.place_number),
         student_name: normalizePersonName(item.student_name),
         class_name: item.class_name,
-        achievements_count: Number(item.achievements_count),
         total_points: Number(item.total_points)
       }));
     const pageCount = Math.ceil(normalizedRows.length / 10);

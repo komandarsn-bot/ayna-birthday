@@ -97,6 +97,7 @@ button.secondary:hover { background: #eef3f1; }
 .filters button { height: 42px; }
 
 .table-wrap {
+  max-width: 760px;
   overflow: hidden;
   border: 1px solid #ccd8d4;
   border-radius: var(--ayna-radius-panel);
@@ -104,7 +105,7 @@ button.secondary:hover { background: #eef3f1; }
   box-shadow: var(--ayna-shadow-panel);
 }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-th, td { height: 58px; padding: 0 18px; border-bottom: 1px solid #e1e7e5; text-align: left; vertical-align: middle; }
+th, td { height: 58px; padding: 0 clamp(8px, 1.5vw, 14px); border-bottom: 1px solid #e1e7e5; text-align: left; vertical-align: middle; }
 th { height: 52px; background: #17463f; color: #fff; font-size: 13px; font-weight: 650; }
 td { color: #173d37; font-size: 15px; font-weight: 500; }
 tbody tr:last-child td { border-bottom: 0; }
@@ -123,13 +124,10 @@ th.place { font-size: 13px; font-weight: 650; }
   letter-spacing: 0;
 }
 .place .top-place { color: inherit; }
-.student-name { color: inherit; font-size: inherit; font-weight: inherit; }
-th:nth-child(1), td:nth-child(1) { width: 11%; }
-th:nth-child(2), td:nth-child(2) { width: 41%; }
-th:nth-child(3), td:nth-child(3) { width: 16%; text-align: center; }
-th:nth-child(4), td:nth-child(4) { width: 17%; text-align: center; }
-th:nth-child(5), td:nth-child(5) { width: 15%; text-align: center; }
-.achievements-column { text-align: center; }
+.student-name { color: inherit; font-size: inherit; font-weight: inherit; overflow-wrap: anywhere; }
+th:first-child { width: clamp(54px, 8vw, 72px); }
+th:nth-child(3), th:last-child { width: clamp(62px, 10vw, 90px); }
+th:nth-child(3), td:nth-child(3) { text-align: center; }
 .points { text-align: center; color: inherit; font-size: inherit; font-weight: inherit; font-variant-numeric: tabular-nums; }
 th.points { color: #fff; font-size: 13px; font-weight: 650; }
 .empty-state { padding: 44px 20px; text-align: center; color: #70807c; }
@@ -142,12 +140,7 @@ th.points { color: #fff; font-size: 13px; font-weight: 650; }
   .filters { grid-template-columns: 1fr; }
   .filters button { width: 100%; }
   th, td { height: 62px; padding: 0 9px; }
-  th:nth-child(1), td:nth-child(1) { width: 58px; }
-  th:nth-child(2), td:nth-child(2) { width: auto; }
   .student-name { font-size: 14px; }
-  th:nth-child(3), td:nth-child(3) { width: 76px; }
-  th:nth-child(5), td:nth-child(5) { width: 70px; }
-  .achievements-column { display: none; }
 }
 
 @media (min-width: 701px) and (max-width: 1100px) {
