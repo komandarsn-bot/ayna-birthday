@@ -48,14 +48,3 @@ window.supabase = {
     };
   }
 };
-
-document.addEventListener("DOMContentLoaded", () => {
-  for (const button of document.querySelectorAll("[data-preview-scene]")) {
-    button.disabled = button.dataset.previewScene === selectedScene;
-    button.addEventListener("click", () => {
-      const next = new URL(location.href);
-      next.searchParams.set("scene", button.dataset.previewScene);
-      location.assign(next);
-    });
-  }
-});

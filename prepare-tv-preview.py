@@ -22,14 +22,15 @@ def preview_html():
     source = source.replace("<head>", f'<head>\n    <meta http-equiv="Content-Security-Policy" content="{policy}">', 1)
     source = source.replace("<title>ТВ-экран - Ayna</title>", "<title>Тестовый ТВ-экран - Ayna</title>", 1)
     source = source.replace('href="ayna-favicon-v2.svg"', 'href="../ayna-favicon-v2.svg"', 1)
-    return source.replace("<body>", """<body>
-    <nav class="tv-review" aria-label="Слайды тестового ТВ-экрана">
-      <strong>Тестовый ТВ-экран</strong>
-      <button type="button" data-preview-scene="all">Все слайды</button>
-      <button type="button" data-preview-scene="ranking">Рейтинг</button>
-      <button type="button" data-preview-scene="news">Объявление</button>
-      <button type="button" data-preview-scene="birthdays">День рождения</button>
-    </nav>""", 1)
+    source, review_count = re.subn(
+        r'<aside id="tv-review"[^>]*>.*?</aside>',
+        '<aside class="tv-review" aria-label="Предпросмотр оформления ТВ">'
+        '<span>Предпросмотр оформления · Тестовые данные</span></aside>',
+        source, count=1, flags=re.DOTALL,
+    )
+    if review_count != 1:
+        raise ValueError("TV review banner changed. Update the preview generator before publishing.")
+    return source
 
 
 def main():

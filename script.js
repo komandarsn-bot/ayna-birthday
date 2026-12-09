@@ -668,6 +668,9 @@ openScreenButton.addEventListener("click", async function () {
 });
 
 const tvPreviewButton = document.querySelector("#preview-tv-release");
+document.querySelector("#preview-tv-design")?.addEventListener("click", () => {
+  window.open("tv-staging/", "_blank", "noopener");
+});
 const tvPublishButton = document.querySelector("#publish-tv-release");
 const tvRollbackButton = document.querySelector("#rollback-tv-release");
 const tvReleaseStatus = document.querySelector("#tv-release-status");
