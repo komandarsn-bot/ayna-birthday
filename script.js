@@ -667,6 +667,80 @@ openScreenButton.addEventListener("click", async function () {
   }
 });
 
+const tvPreviewButton = document.querySelector("#preview-tv-release");
+const tvPublishButton = document.querySelector("#publish-tv-release");
+const tvRollbackButton = document.querySelector("#rollback-tv-release");
+const tvReleaseStatus = document.querySelector("#tv-release-status");
+let tvRelease = null;
+let tvReleaseBusy = false;
+let tvReleaseVersion = 0;
+
+function renderTvRelease() {
+  tvPreviewButton.disabled = tvReleaseBusy;
+  tvPublishButton.disabled = tvReleaseBusy || !tvRelease?.reviewed;
+  tvRollbackButton.disabled = tvReleaseBusy || !tvRelease?.has_previous;
+  tvReleaseStatus.textContent = tvRelease?.reviewed ? "Черновик проверен и готов к публикации."
+    : tvRelease?.preview_id ? "Подтвердите просмотр в открытом черновике."
+    : tvRelease?.published ? "Телевизор показывает опубликованную версию." : "";
+}
+
+async function refreshTvRelease() {
+  if (tvReleaseBusy || appContent.hidden) return;
+  const version = tvReleaseVersion;
+  const { data, error } = await supabaseClient.rpc("manage_tv_release", { p_action: "status" });
+  if (!error && !tvReleaseBusy && version === tvReleaseVersion) {
+    tvRelease = data;
+    renderTvRelease();
+  }
+}
+
+async function changeTvRelease(action, previewTab = null) {
+  if (tvReleaseBusy) return;
+  tvReleaseVersion++;
+  tvReleaseBusy = true;
+  renderTvRelease();
+  try {
+    const args = { p_action: action };
+    if (action === "publish") args.p_preview_id = tvRelease?.preview_id;
+    const { data, error } = await supabaseClient.rpc("manage_tv_release", args);
+    if (error) throw error;
+    tvRelease = data;
+    if (action === "prepare" && data.preview_id) {
+      const url = new URL("screen.html", location.href);
+      url.searchParams.set("preview", data.preview_id);
+      if (previewTab) previewTab.location.replace(url.href);
+      else window.open(url.href, "_blank", "noopener");
+    }
+    tvReleaseBusy = false;
+    renderTvRelease();
+    if (action === "publish") tvReleaseStatus.textContent = "Проверенная версия опубликована на ТВ.";
+    if (action === "rollback") tvReleaseStatus.textContent = "Предыдущая версия возвращена на ТВ.";
+  } catch (error) {
+    if (previewTab) previewTab.close();
+    tvReleaseBusy = false;
+    renderTvRelease();
+    tvReleaseStatus.textContent = "Не удалось обновить статус ТВ. " + error.message;
+  }
+}
+
+tvPreviewButton.addEventListener("click", async () => {
+  const tab = window.open("about:blank", "_blank");
+  try {
+    if (!(await getScreenLink())) throw new Error("Сначала создайте экран.");
+    await changeTvRelease("prepare", tab);
+  } catch (error) {
+    if (tab) tab.close();
+    tvReleaseStatus.textContent = error.message;
+  }
+});
+tvPublishButton.addEventListener("click", () => void changeTvRelease("publish"));
+tvRollbackButton.addEventListener("click", () => void changeTvRelease("rollback"));
+document.querySelector("#settings-tab").addEventListener("click", () => void refreshTvRelease());
+window.addEventListener("focus", () => void refreshTvRelease());
+window.addEventListener("storage", event => {
+  if (event.key === "ayna-tv-review-updated") void refreshTvRelease();
+});
+
 
 function sortPeopleByUpcomingBirthday(people, today = new Date()) {
   const todayOrder = (today.getMonth() + 1) * 100 + today.getDate();
@@ -914,21 +988,6 @@ tvLeaderboardTopCount.addEventListener("input", function () {
   leaderboardSaveStatus.textContent = "Есть несохранённые изменения";
 });
 
-async function verifyTvLeaderboard(userId) {
-  if (!tvLeaderboardEnabled.checked) return { message: "Сохранено · показ рейтинга на ТВ выключен", type: "warning" };
-  const { data: screen, error: screenError } = await AynaUI.withTimeout(
-    supabaseClient.from("screens").select("access_token").eq("user_id", userId).maybeSingle(), 15000
-  );
-  if (screenError) throw screenError;
-  if (!screen) return { message: "Сохранено · ТВ-экран ещё не создан", type: "warning" };
-  const { data: rows, error: rankingError } = await AynaUI.withTimeout(
-    supabaseClient.rpc("get_screen_leaderboard", { p_access_token: screen.access_token }), 15000
-  );
-  if (rankingError) throw rankingError;
-  if (!rows?.length) return { message: "Сохранено · для выбранных групп пока нет учеников с баллами", type: "warning" };
-  return { message: "Сохранено · ТВ получает " + rows.length + " записей рейтинга", type: "success" };
-}
-
 let tvContentAutoSaveQueued = false;
 let tvContentChangeVersion = 0;
 async function saveTvSettings(event) {
@@ -1018,25 +1077,13 @@ async function saveTvSettings(event) {
     }
     if (isRanking) {
       leaderboardSelectedGroups = saved.selected_groups || [];
-      leaderboardSaveStatus.textContent = "Сохранено · проверяем ТВ";
+      leaderboardSaveStatus.textContent = "Сохранено в черновике ТВ";
     }
     if (isClassShifts) {
       leaderboardClassShifts = saved.class_shift_map || {};
       leaderboardSavedClassShifts = { ...leaderboardClassShifts };
       renderLeaderboardClassShifts();
-      classShiftSaveStatus.textContent = "Сохранено · проверяем ТВ";
-    }
-    if (isRanking || isClassShifts) {
-      try {
-        const tvCheck = await verifyTvLeaderboard(userId);
-        if (isRanking) leaderboardSaveStatus.textContent = tvCheck.message;
-        if (isClassShifts) classShiftSaveStatus.textContent = tvCheck.message;
-        if (tvCheck.type !== "success") AynaUI.notify(tvCheck.message, tvCheck.type);
-      } catch (tvError) {
-        if (isRanking) leaderboardSaveStatus.textContent = "Сохранено, но ТВ-рейтинг не удалось проверить";
-        if (isClassShifts) classShiftSaveStatus.textContent = "Сохранено, но ТВ-рейтинг не удалось проверить";
-        AynaUI.notify("Настройки сохранены, но ТВ-рейтинг не загрузился: " + (tvError.message || "ошибка запроса"), "warning");
-      }
+      classShiftSaveStatus.textContent = "Сохранено в черновике ТВ";
     }
     activeButton.textContent = "Сохранено";
     if (isContent && contentSaveVersion === tvContentChangeVersion) tvAutoSaveStatuses.forEach(status => {

@@ -8,6 +8,28 @@ const schoolLogo = document.querySelector("#school-logo");
 const birthdayTitle = document.querySelector("#birthday-title");
 const birthdayStage = document.querySelector(".birthday-stage");
 const screenKey = new URLSearchParams(window.location.search).get("key");
+const previewId = new URLSearchParams(window.location.search).get("preview");
+const reviewBar = document.querySelector("#tv-review");
+const reviewButton = document.querySelector("#approve-tv-review");
+const reviewStatus = document.querySelector("#tv-review-status");
+let reviewedPreview = false;
+let approvingPreview = false;
+
+if (previewId) {
+  reviewBar.hidden = false;
+  reviewButton.addEventListener("click", async () => {
+    approvingPreview = true;
+    reviewButton.disabled = true;
+    const { error } = await supabaseClient.rpc("manage_tv_release", { p_action: "review", p_preview_id: previewId });
+    reviewedPreview = !error;
+    approvingPreview = false;
+    reviewButton.disabled = reviewedPreview;
+    reviewStatus.textContent = error ? "Просмотр не подтверждён. Откройте актуальный черновик." : "Просмотр подтверждён. Вернитесь в панель Ayna.";
+    if (!error) {
+      try { localStorage.setItem("ayna-tv-review-updated", String(Date.now())); } catch (_error) {}
+    }
+  });
+}
 
 function normalizePersonName(value) {
   return String(value || "")
@@ -617,17 +639,25 @@ function updateNews(data) {
 
 async function loadContent() {
   updateScreenDate();
-  if (!screenKey) { showScreenState("Откройте ссылку для телевизора", "В этой ссылке отсутствует код экрана."); return; }
+  if (!screenKey && !previewId) { showScreenState("Откройте ссылку для телевизора", "В этой ссылке отсутствует код экрана."); return; }
   if (isLoading) return;
   isLoading = true;
   try {
-    const [birthdayResult, newsResult, leaderboardResult, settingsResult, scheduleResult] = await Promise.all([
-      supabaseClient.rpc("get_screen_birthdays", { p_access_token: screenKey }),
-      supabaseClient.rpc("get_screen_news", { p_access_token: screenKey }),
-      supabaseClient.rpc("get_screen_leaderboard", { p_access_token: screenKey }),
-      supabaseClient.rpc("get_screen_content_settings", { p_access_token: screenKey }),
-      supabaseClient.rpc("get_screen_schedule", { p_access_token: screenKey })
-    ]);
+    const { data, error } = previewId
+      ? await supabaseClient.rpc("get_tv_release_preview", { p_preview_id: previewId })
+      : await supabaseClient.rpc("get_tv_release_published", { p_access_token: screenKey });
+    if (error || !data) {
+      if (previewId) {
+        reviewButton.disabled = true;
+        showScreenState("Предпросмотр недоступен", "Войдите в Ayna и откройте актуальный черновик.");
+      } else if (!activeKind) {
+        showScreenState("Восстанавливаем связь", "Повторим попытку через несколько секунд.");
+      }
+      return;
+    }
+    if (previewId && !reviewedPreview && !approvingPreview) reviewButton.disabled = false;
+    const results = ["birthdays", "news", "leaderboard", "settings", "schedule"].map(key => ({ data: data[key] }));
+    const [birthdayResult, newsResult, leaderboardResult, settingsResult, scheduleResult] = results;
     const rawSettings = !settingsResult.error && Array.isArray(settingsResult.data)
       ? settingsResult.data[0]
       : null;

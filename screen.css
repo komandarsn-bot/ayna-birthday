@@ -681,3 +681,27 @@ body {
   .tv-person, .tv-person.is-leaving,
   .news-slide, .news-slide.is-leaving { animation: none; }
 }
+.tv-review:not([hidden]) {
+  position: fixed;
+  z-index: 10;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: min(90vw, 580px);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #173a35;
+  color: #fff;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+.tv-review button {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: #fff;
+  color: #173a35;
+  font: inherit;
+}
