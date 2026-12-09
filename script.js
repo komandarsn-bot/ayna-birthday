@@ -667,68 +667,6 @@ openScreenButton.addEventListener("click", async function () {
   }
 });
 
-const tvPublishButton = document.querySelector("#publish-tv-release");
-const tvRollbackButton = document.querySelector("#rollback-tv-release");
-const tvReleaseStatus = document.querySelector("#tv-release-status");
-let tvRelease = null;
-let tvReleaseBusy = false;
-let tvReleaseVersion = 0;
-
-function renderTvRelease() {
-  tvPublishButton.disabled = tvReleaseBusy;
-  tvRollbackButton.disabled = tvReleaseBusy || !tvRelease?.has_previous;
-  tvReleaseStatus.textContent = tvRelease?.published ? "Телевизор показывает опубликованную версию." : "";
-}
-
-async function refreshTvRelease() {
-  if (tvReleaseBusy || appContent.hidden) return;
-  const version = tvReleaseVersion;
-  const { data, error } = await supabaseClient.rpc("manage_tv_release", { p_action: "status" });
-  if (!error && !tvReleaseBusy && version === tvReleaseVersion) {
-    tvRelease = data;
-    renderTvRelease();
-  }
-}
-
-async function requestTvRelease(action, releaseId) {
-  const args = { p_action: action };
-  if (releaseId) args.p_preview_id = releaseId;
-  const { data, error } = await supabaseClient.rpc("manage_tv_release", args);
-  if (error) throw error;
-  return data;
-}
-
-async function changeTvRelease(action) {
-  if (tvReleaseBusy) return;
-  tvReleaseVersion++;
-  tvReleaseBusy = true;
-  renderTvRelease();
-  try {
-    if (action === "publish") {
-      if (!(await getScreenLink())) throw new Error("Не удалось открыть ссылку ТВ-экрана.");
-      const release = await requestTvRelease("prepare");
-      await requestTvRelease("review", release.preview_id);
-      tvRelease = await requestTvRelease("publish", release.preview_id);
-    } else {
-      tvRelease = await requestTvRelease(action);
-    }
-    tvReleaseBusy = false;
-    renderTvRelease();
-    if (action === "publish") tvReleaseStatus.textContent = "Изменения опубликованы на ТВ.";
-    if (action === "rollback") tvReleaseStatus.textContent = "Предыдущая версия возвращена на ТВ.";
-  } catch (error) {
-    tvReleaseBusy = false;
-    renderTvRelease();
-    tvReleaseStatus.textContent = "Не удалось обновить статус ТВ. " + error.message;
-  }
-}
-
-tvPublishButton.addEventListener("click", () => void changeTvRelease("publish"));
-tvRollbackButton.addEventListener("click", () => void changeTvRelease("rollback"));
-document.querySelector("#settings-tab").addEventListener("click", () => void refreshTvRelease());
-window.addEventListener("focus", () => void refreshTvRelease());
-
-
 function sortPeopleByUpcomingBirthday(people, today = new Date()) {
   const todayOrder = (today.getMonth() + 1) * 100 + today.getDate();
 

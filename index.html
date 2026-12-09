@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Панель управления - Ayna</title>
     <link rel="icon" href="ayna-favicon-v2.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="ayna-ui.css?v=4">
+    <link rel="stylesheet" href="ayna-ui.css?v=5">
     <link rel="stylesheet" href="style.css?v=136">
   </head>
 
@@ -79,22 +79,12 @@
     </div>
 
     <div id="settings-panel" role="tabpanel" aria-labelledby="settings-tab" hidden>
-    <section class="screen-access-row tv-publication-card" aria-labelledby="tv-publication-heading">
-      <div class="tv-publication-heading">
-        <h3 id="tv-publication-heading">ТВ-экран</h3>
-        <p id="tv-release-status" class="form-message" role="status"></p>
+    <section class="screen-access-row" aria-labelledby="tv-screen-heading">
+      <div><strong id="tv-screen-heading">ТВ-экран</strong></div>
+      <div class="screen-access-actions">
+        <button type="button" id="open-screen-button" class="secondary-button">Открыть экран</button>
+        <button type="button" id="create-screen-button" class="secondary-button">Копировать ссылку</button>
       </div>
-      <div class="tv-publication-actions">
-        <button type="button" id="publish-tv-release" disabled>Опубликовать на ТВ</button>
-      </div>
-      <details class="tv-publication-tools" data-preserve-disclosure>
-        <summary>Ссылка на экран и возврат версии</summary>
-        <div class="tv-publication-actions">
-          <button type="button" id="open-screen-button" class="secondary-button">Открыть экран</button>
-          <button type="button" id="create-screen-button" class="secondary-button">Копировать ссылку</button>
-          <button type="button" id="rollback-tv-release" class="secondary-button" disabled>Вернуть предыдущую версию</button>
-        </div>
-      </details>
     </section>
 
     <details class="card settings-manager achievement-reference-manager tv-logo-manager">
@@ -741,10 +731,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="class-name.js?v=1"></script>
-    <script src="admin-i18n.js?v=21"></script>
+    <script src="admin-i18n.js?v=22"></script>
     <script src="ayna-ui.js?v=2"></script>
     <script src="google-ranking.js?v=3"></script>
-    <script src="script.js?v=118"></script>
+    <script src="script.js?v=119"></script>
     <script src="top-table-scroll.js?v=1"></script>
   </body>
 </html>
