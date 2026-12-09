@@ -83,7 +83,7 @@ const AynaGoogleRanking = (function () {
     const nameVariants = studentDirectory(students, normalizeClass, nameVariant);
     const levelByName = new Map(levels.map(level => [key(level), level]));
     const allowed = new Map(["1 место", "2 место", "3 место", "Абсолютный чемпион", "Благодарственное письмо",
-      "Почётная грамота", "Сертификат", ...awards].map(name => [key(name).replace(/ё/gu, "е"), name]));
+      "Грамота", "Почётная грамота", "Сертификат", ...awards].map(name => [key(name).replace(/ё/gu, "е"), name]));
     const records = [];
     const recordLabels = [];
     const issues = [];
@@ -140,7 +140,8 @@ const AynaGoogleRanking = (function () {
           continue;
         }
         recordLabels.push(label);
-        records.push({ student_id: matches[0].id, direction, event_stage: level, result, event_date: start, event_end_date: end });
+        records.push({ sheet_name: title, row_number: index + 1, student_id: matches[0].id, direction,
+          event_stage: level, result, event_date: start, event_end_date: end });
       }
     }
     return { records, recordLabels, issues, skippedRows, skippedTabs };
@@ -261,10 +262,10 @@ const AynaGoogleRanking = (function () {
           return;
         }
         renderReview(issues);
-        let output = { added: 0, duplicates: 0 };
+        let output = { added: 0, updated: 0, unchanged: 0, skipped: [] };
         if (records.length) {
           message.textContent = "Сохраняем достижения…";
-          const { data: result, error: saveError } = await client.rpc("add_ranking_achievements", { entries: records });
+          const { data: result, error: saveError } = await client.rpc("sync_google_ranking_achievements", { source_id: id, entries: records });
           if (version !== sessionVersion) return;
           if (saveError) {
             renderReview([...issues, ...recordLabels.map(label => `${label} — не удалось сохранить в базе Ayna.`)]);
@@ -274,9 +275,13 @@ const AynaGoogleRanking = (function () {
           output = result;
         }
         if (version !== sessionVersion) return;
-        message.textContent = `Добавлено: ${output.added}. Уже в рейтинге: ${output.duplicates}. Не загрузилось строк: ${skippedRows}.`
+        if (output.skipped.length) {
+          renderReview([...issues, ...output.skipped.map(row =>
+            `«${row.sheet_name}», строка ${row.row_number} — найдено несколько возможных совпадений. Проверьте существующие достижения.`)]);
+        }
+        message.textContent = `Добавлено: ${output.added}. Обновлено: ${output.updated}. Без изменений: ${output.unchanged}. Не загрузилось строк: ${skippedRows + output.skipped.length}.`
           + (skippedTabs ? ` Пропущено вкладок: ${skippedTabs}.` : "");
-        if (output.added) onImported();
+        if (output.added || output.updated) onImported();
       } catch (error) {
         if (version === sessionVersion) {
           message.textContent = error instanceof Error ? `Обновление не выполнено. ${error.message}` : "Обновление не выполнено.";
