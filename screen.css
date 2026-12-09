@@ -442,10 +442,24 @@ body {
 }
 
 .news-announcement-image {
+  grid-area: 1 / 1;
   width: 100%;
   height: 100%;
   min-height: 0;
   object-fit: contain;
+}
+
+.news-announcement-image.is-outgoing {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.news-announcement-image.is-fading {
+  animation: announcement-photo-fade 0.6s ease-in-out both;
+}
+
+@keyframes announcement-photo-fade {
+  to { opacity: 0; }
 }
 
 .news-announcement-text {

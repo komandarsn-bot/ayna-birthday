@@ -450,7 +450,24 @@ function transitionToNextSlide() {
     const image = currentCard?.querySelector(".news-announcement-image");
     if (image) {
       activeNewsSlide += 1;
-      image.src = imageUrl(nextNewsSlide.path);
+      const nextImageUrl = imageUrl(nextNewsSlide.path);
+      if (reduceMotion) {
+        image.src = nextImageUrl;
+      } else {
+        const frame = image.parentElement;
+        frame.querySelector(".is-outgoing")?.remove();
+        const nextImage = document.createElement("img");
+        nextImage.className = "news-announcement-image";
+        nextImage.alt = image.alt;
+        image.classList.add("is-outgoing");
+        image.setAttribute("aria-hidden", "true");
+        nextImage.addEventListener("load", () => {
+          image.addEventListener("animationend", () => image.remove(), { once: true });
+          image.classList.add("is-fading");
+        }, { once: true });
+        frame.prepend(nextImage);
+        nextImage.src = nextImageUrl;
+      }
       const followingSlide = currentNews.slides[activeNewsSlide + 1];
       if (followingSlide?.path) {
         const preloadImage = new Image();
