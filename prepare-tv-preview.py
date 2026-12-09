@@ -13,8 +13,8 @@ def preview_html():
     source = (ROOT / "screen.html").read_text(encoding="utf-8")
     source = re.sub(r'<script src="https://cdn\.jsdelivr\.net/npm/@supabase/[^"]+"></script>\s*'
                     r'<script src="config\.js"></script>',
-                    '<script src="fixture.js"></script>', source)
-    if '<script src="fixture.js"></script>' not in source or 'src="config.js"' in source:
+                    '<script src="fixture.js?v=2"></script>', source)
+    if '<script src="fixture.js?v=2"></script>' not in source or 'src="config.js"' in source:
         raise ValueError("TV screen setup changed. Update the preview generator before publishing.")
     policy = ("default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com; "
               "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; "

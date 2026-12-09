@@ -334,7 +334,7 @@ function renderNews(item) {
   card.append(header, content);
 
   const nextSlide = item.slides[activeNewsSlide + 1];
-  if (nextSlide && nextSlide.type === "photo") {
+  if (nextSlide?.path) {
     const preloadImage = new Image();
     preloadImage.src = imageUrl(nextSlide.path);
   }
@@ -407,13 +407,21 @@ function renderCurrentSlide() {
   if (activeKind === "leaderboard") renderLeaderboard(leaderboardSlides[activeIndex]);
 }
 
-function scheduleNextSlide() {
+function scheduleNextSlide(imageLoadDeadline = Date.now() + 10000) {
   clearTimeout(slideTimer);
   const currentNews = activeKind === "news" ? newsItems[activeIndex] : null;
   const currentSlide = currentNews ? currentNews.slides[activeNewsSlide] : null;
   let duration = 5000;
   if (currentSlide && currentSlide.type === "text") duration = 15000;
   if (currentSlide && currentSlide.type === "announcement") duration = 15000;
+  if (currentSlide?.type === "announcement" && currentSlide.path && currentNews.slide_count > 1) {
+    const image = tvBirthdayList.querySelector(".news-announcement-image");
+    if (image && !image.complete && Date.now() < imageLoadDeadline) {
+      slideTimer = setTimeout(() => scheduleNextSlide(imageLoadDeadline), 100);
+      return;
+    }
+    duration = 3000;
+  }
   if (currentSlide && currentSlide.type === "qr") duration = 10000;
   if (activeKind === "leaderboard") duration = 15000;
   slideTimer = setTimeout(transitionToNextSlide, duration);
@@ -460,6 +468,22 @@ function transitionToNextSlide() {
   const currentNews = activeKind === "news" ? newsItems[activeIndex] : null;
   const currentNewsSlide = currentNews ? currentNews.slides[activeNewsSlide] : null;
   const nextNewsSlide = currentNews ? currentNews.slides[activeNewsSlide + 1] : null;
+  if (currentNewsSlide?.type === "announcement" && nextNewsSlide?.type === "announcement") {
+    const image = currentCard?.querySelector(".news-announcement-image");
+    if (image) {
+      activeNewsSlide += 1;
+      image.src = imageUrl(nextNewsSlide.path);
+      const followingSlide = currentNews.slides[activeNewsSlide + 1];
+      if (followingSlide?.path) {
+        const preloadImage = new Image();
+        preloadImage.src = imageUrl(followingSlide.path);
+      }
+      const counter = currentCard.querySelector(".news-counter");
+      if (counter) counter.textContent = `${activeNewsSlide + 1} / ${currentNews.slide_count}`;
+      scheduleNextSlide();
+      return;
+    }
+  }
   const changesOnlyPhoto = currentNewsSlide && nextNewsSlide &&
     currentNewsSlide.type === "photo" && nextNewsSlide.type === "photo";
 
@@ -630,6 +654,7 @@ function updateNews(data) {
   newsItems = normalized;
   if (!activeKind || (activeKind === "news" && !newsItems.length)) startSequence();
   else if (changed && activeKind === "news") {
+    clearTimeout(transitionTimer);
     activeIndex = Math.max(0, newsItems.findIndex(item => item.id === currentId));
     activeNewsSlide = Math.min(activeNewsSlide, newsItems[activeIndex].slide_count - 1);
     renderCurrentSlide();
