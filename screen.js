@@ -8,6 +8,38 @@ const schoolLogo = document.querySelector("#school-logo");
 const birthdayTitle = document.querySelector("#birthday-title");
 const birthdayStage = document.querySelector(".birthday-stage");
 const screenKey = new URLSearchParams(window.location.search).get("key");
+const screenPageSignature = getScreenPageSignature(document);
+let screenUpdatePending = false;
+let checkingScreenUpdate = false;
+
+function getScreenPageSignature(page) {
+  const screen = page.querySelector("main.tv-screen");
+  if (!screen || !page.querySelector('script[src^="screen.js"]')) return null;
+
+  const pageAssets = page.querySelectorAll(
+    'title, meta[name="viewport"], meta[name="theme-color"], link[rel="stylesheet"], link[rel="icon"], script[src]'
+  );
+  return JSON.stringify([screen.outerHTML, ...Array.from(pageAssets, asset => asset.outerHTML)]);
+}
+
+async function checkScreenUpdate() {
+  if (screenUpdatePending || checkingScreenUpdate || !screenPageSignature) return;
+  checkingScreenUpdate = true;
+  try {
+    const response = await fetch(location.pathname, { cache: "no-store", referrerPolicy: "no-referrer" });
+    if (!response.ok) return;
+    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    const signature = getScreenPageSignature(page);
+    if (signature && signature !== screenPageSignature) {
+      screenUpdatePending = true;
+      if (!activeKind) location.reload();
+    }
+  } catch {
+    // Keep showing the current screen and retry on the next check.
+  } finally {
+    checkingScreenUpdate = false;
+  }
+}
 
 function normalizePersonName(value) {
   return String(value || "")
@@ -93,6 +125,10 @@ function renderSchoolLogo() {
 function showScreenState(title, description) {
   clearTimeout(slideTimer);
   clearTimeout(transitionTimer);
+  if (screenUpdatePending) {
+    location.reload();
+    return;
+  }
   activeKind = null;
   birthdayStage.classList.remove("is-birthday");
   birthdayStage.classList.remove("is-news", "is-leaderboard");
@@ -435,6 +471,11 @@ function transitionToNextSlide() {
     }
   }
 
+  if (screenUpdatePending) {
+    location.reload();
+    return;
+  }
+
   function finish() {
     chooseNextSlide();
     renderCurrentSlide();
@@ -595,6 +636,7 @@ async function loadContent() {
 loadContent();
 setInterval(updateScreenDate, 1000);
 setInterval(loadContent, 5000);
+setInterval(checkScreenUpdate, 60000);
 window.addEventListener("online", loadContent);
 window.addEventListener("focus", loadContent);
 window.addEventListener("resize", refitCurrentNewsText);
