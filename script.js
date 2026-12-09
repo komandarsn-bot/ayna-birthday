@@ -667,10 +667,6 @@ openScreenButton.addEventListener("click", async function () {
   }
 });
 
-const tvPreviewButton = document.querySelector("#preview-tv-release");
-document.querySelector("#preview-tv-design")?.addEventListener("click", () => {
-  window.open("tv-staging/", "_blank", "noopener");
-});
 const tvPublishButton = document.querySelector("#publish-tv-release");
 const tvRollbackButton = document.querySelector("#rollback-tv-release");
 const tvReleaseStatus = document.querySelector("#tv-release-status");
@@ -679,12 +675,9 @@ let tvReleaseBusy = false;
 let tvReleaseVersion = 0;
 
 function renderTvRelease() {
-  tvPreviewButton.disabled = tvReleaseBusy;
-  tvPublishButton.disabled = tvReleaseBusy || !tvRelease?.reviewed;
+  tvPublishButton.disabled = tvReleaseBusy;
   tvRollbackButton.disabled = tvReleaseBusy || !tvRelease?.has_previous;
-  tvReleaseStatus.textContent = tvRelease?.reviewed ? "Черновик проверен и готов к публикации."
-    : tvRelease?.preview_id ? "Подтвердите просмотр в открытом черновике."
-    : tvRelease?.published ? "Телевизор показывает опубликованную версию." : "";
+  tvReleaseStatus.textContent = tvRelease?.published ? "Телевизор показывает опубликованную версию." : "";
 }
 
 async function refreshTvRelease() {
@@ -697,52 +690,43 @@ async function refreshTvRelease() {
   }
 }
 
-async function changeTvRelease(action, previewTab = null) {
+async function requestTvRelease(action, releaseId) {
+  const args = { p_action: action };
+  if (releaseId) args.p_preview_id = releaseId;
+  const { data, error } = await supabaseClient.rpc("manage_tv_release", args);
+  if (error) throw error;
+  return data;
+}
+
+async function changeTvRelease(action) {
   if (tvReleaseBusy) return;
   tvReleaseVersion++;
   tvReleaseBusy = true;
   renderTvRelease();
   try {
-    const args = { p_action: action };
-    if (action === "publish") args.p_preview_id = tvRelease?.preview_id;
-    const { data, error } = await supabaseClient.rpc("manage_tv_release", args);
-    if (error) throw error;
-    tvRelease = data;
-    if (action === "prepare" && data.preview_id) {
-      const url = new URL("screen.html", location.href);
-      url.searchParams.set("preview", data.preview_id);
-      if (previewTab) previewTab.location.replace(url.href);
-      else window.open(url.href, "_blank", "noopener");
+    if (action === "publish") {
+      if (!(await getScreenLink())) throw new Error("Не удалось открыть ссылку ТВ-экрана.");
+      const release = await requestTvRelease("prepare");
+      await requestTvRelease("review", release.preview_id);
+      tvRelease = await requestTvRelease("publish", release.preview_id);
+    } else {
+      tvRelease = await requestTvRelease(action);
     }
     tvReleaseBusy = false;
     renderTvRelease();
-    if (action === "publish") tvReleaseStatus.textContent = "Проверенная версия опубликована на ТВ.";
+    if (action === "publish") tvReleaseStatus.textContent = "Изменения опубликованы на ТВ.";
     if (action === "rollback") tvReleaseStatus.textContent = "Предыдущая версия возвращена на ТВ.";
   } catch (error) {
-    if (previewTab) previewTab.close();
     tvReleaseBusy = false;
     renderTvRelease();
     tvReleaseStatus.textContent = "Не удалось обновить статус ТВ. " + error.message;
   }
 }
 
-tvPreviewButton.addEventListener("click", async () => {
-  const tab = window.open("about:blank", "_blank");
-  try {
-    if (!(await getScreenLink())) throw new Error("Сначала создайте экран.");
-    await changeTvRelease("prepare", tab);
-  } catch (error) {
-    if (tab) tab.close();
-    tvReleaseStatus.textContent = error.message;
-  }
-});
 tvPublishButton.addEventListener("click", () => void changeTvRelease("publish"));
 tvRollbackButton.addEventListener("click", () => void changeTvRelease("rollback"));
 document.querySelector("#settings-tab").addEventListener("click", () => void refreshTvRelease());
 window.addEventListener("focus", () => void refreshTvRelease());
-window.addEventListener("storage", event => {
-  if (event.key === "ayna-tv-review-updated") void refreshTvRelease();
-});
 
 
 function sortPeopleByUpcomingBirthday(people, today = new Date()) {

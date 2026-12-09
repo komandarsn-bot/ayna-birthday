@@ -8,28 +8,6 @@ const schoolLogo = document.querySelector("#school-logo");
 const birthdayTitle = document.querySelector("#birthday-title");
 const birthdayStage = document.querySelector(".birthday-stage");
 const screenKey = new URLSearchParams(window.location.search).get("key");
-const previewId = new URLSearchParams(window.location.search).get("preview");
-const reviewBar = document.querySelector("#tv-review");
-const reviewButton = document.querySelector("#approve-tv-review");
-const reviewStatus = document.querySelector("#tv-review-status");
-let reviewedPreview = false;
-let approvingPreview = false;
-
-if (previewId) {
-  reviewBar.hidden = false;
-  reviewButton.addEventListener("click", async () => {
-    approvingPreview = true;
-    reviewButton.disabled = true;
-    const { error } = await supabaseClient.rpc("manage_tv_release", { p_action: "review", p_preview_id: previewId });
-    reviewedPreview = !error;
-    approvingPreview = false;
-    reviewButton.disabled = reviewedPreview;
-    reviewStatus.textContent = error ? "Просмотр не подтверждён. Откройте актуальный черновик." : "Просмотр подтверждён. Вернитесь в панель Ayna.";
-    if (!error) {
-      try { localStorage.setItem("ayna-tv-review-updated", String(Date.now())); } catch (_error) {}
-    }
-  });
-}
 
 function normalizePersonName(value) {
   return String(value || "")
@@ -334,7 +312,7 @@ function renderNews(item) {
   card.append(header, content);
 
   const nextSlide = item.slides[activeNewsSlide + 1];
-  if (nextSlide && nextSlide.type === "photo") {
+  if (nextSlide?.path) {
     const preloadImage = new Image();
     preloadImage.src = imageUrl(nextSlide.path);
   }
@@ -407,13 +385,21 @@ function renderCurrentSlide() {
   if (activeKind === "leaderboard") renderLeaderboard(leaderboardSlides[activeIndex]);
 }
 
-function scheduleNextSlide() {
+function scheduleNextSlide(imageLoadDeadline = Date.now() + 10000) {
   clearTimeout(slideTimer);
   const currentNews = activeKind === "news" ? newsItems[activeIndex] : null;
   const currentSlide = currentNews ? currentNews.slides[activeNewsSlide] : null;
   let duration = 5000;
   if (currentSlide && currentSlide.type === "text") duration = 15000;
   if (currentSlide && currentSlide.type === "announcement") duration = 15000;
+  if (currentSlide?.type === "announcement" && currentSlide.path && currentNews.slide_count > 1) {
+    const image = tvBirthdayList.querySelector(".news-announcement-image");
+    if (image && !image.complete && Date.now() < imageLoadDeadline) {
+      slideTimer = setTimeout(() => scheduleNextSlide(imageLoadDeadline), 100);
+      return;
+    }
+    duration = 3000;
+  }
   if (currentSlide && currentSlide.type === "qr") duration = 10000;
   if (activeKind === "leaderboard") duration = 15000;
   slideTimer = setTimeout(transitionToNextSlide, duration);
@@ -460,6 +446,22 @@ function transitionToNextSlide() {
   const currentNews = activeKind === "news" ? newsItems[activeIndex] : null;
   const currentNewsSlide = currentNews ? currentNews.slides[activeNewsSlide] : null;
   const nextNewsSlide = currentNews ? currentNews.slides[activeNewsSlide + 1] : null;
+  if (currentNewsSlide?.type === "announcement" && nextNewsSlide?.type === "announcement") {
+    const image = currentCard?.querySelector(".news-announcement-image");
+    if (image) {
+      activeNewsSlide += 1;
+      image.src = imageUrl(nextNewsSlide.path);
+      const followingSlide = currentNews.slides[activeNewsSlide + 1];
+      if (followingSlide?.path) {
+        const preloadImage = new Image();
+        preloadImage.src = imageUrl(followingSlide.path);
+      }
+      const counter = currentCard.querySelector(".news-counter");
+      if (counter) counter.textContent = `${activeNewsSlide + 1} / ${currentNews.slide_count}`;
+      scheduleNextSlide();
+      return;
+    }
+  }
   const changesOnlyPhoto = currentNewsSlide && nextNewsSlide &&
     currentNewsSlide.type === "photo" && nextNewsSlide.type === "photo";
 
@@ -630,6 +632,7 @@ function updateNews(data) {
   newsItems = normalized;
   if (!activeKind || (activeKind === "news" && !newsItems.length)) startSequence();
   else if (changed && activeKind === "news") {
+    clearTimeout(transitionTimer);
     activeIndex = Math.max(0, newsItems.findIndex(item => item.id === currentId));
     activeNewsSlide = Math.min(activeNewsSlide, newsItems[activeIndex].slide_count - 1);
     renderCurrentSlide();
@@ -639,23 +642,17 @@ function updateNews(data) {
 
 async function loadContent() {
   updateScreenDate();
-  if (!screenKey && !previewId) { showScreenState("Откройте ссылку для телевизора", "В этой ссылке отсутствует код экрана."); return; }
+  if (!screenKey) { showScreenState("Откройте ссылку для телевизора", "В этой ссылке отсутствует код экрана."); return; }
   if (isLoading) return;
   isLoading = true;
   try {
-    const { data, error } = previewId
-      ? await supabaseClient.rpc("get_tv_release_preview", { p_preview_id: previewId })
-      : await supabaseClient.rpc("get_tv_release_published", { p_access_token: screenKey });
+    const { data, error } = await supabaseClient.rpc("get_tv_release_published", { p_access_token: screenKey });
     if (error || !data) {
-      if (previewId) {
-        reviewButton.disabled = true;
-        showScreenState("Предпросмотр недоступен", "Войдите в Ayna и откройте актуальный черновик.");
-      } else if (!activeKind) {
+      if (!activeKind) {
         showScreenState("Восстанавливаем связь", "Повторим попытку через несколько секунд.");
       }
       return;
     }
-    if (previewId && !reviewedPreview && !approvingPreview) reviewButton.disabled = false;
     const results = ["birthdays", "news", "leaderboard", "settings", "schedule"].map(key => ({ data: data[key] }));
     const [birthdayResult, newsResult, leaderboardResult, settingsResult, scheduleResult] = results;
     const rawSettings = !settingsResult.error && Array.isArray(settingsResult.data)
