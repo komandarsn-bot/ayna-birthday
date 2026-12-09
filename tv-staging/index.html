@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f7f7f5">
+    <title>Тестовый ТВ-экран - Ayna</title>
+    <link rel="icon" href="../ayna-favicon-v2.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="screen.css?v=68">
+  </head>
+  <body>
+    <nav class="tv-review" aria-label="Слайды тестового ТВ-экрана">
+      <strong>Тестовый ТВ-экран</strong>
+      <button type="button" data-preview-scene="all">Все слайды</button>
+      <button type="button" data-preview-scene="ranking">Рейтинг</button>
+      <button type="button" data-preview-scene="news">Объявление</button>
+      <button type="button" data-preview-scene="birthdays">День рождения</button>
+    </nav>
+    <aside id="tv-review" class="tv-review" hidden>
+      <span>Предпросмотр ТВ</span>
+      <button type="button" id="approve-tv-review" disabled>Подтвердить просмотр</button>
+      <span id="tv-review-status" role="status"></span>
+    </aside>
+    <main class="tv-screen">
+      <header class="screen-header">
+        <div class="screen-datetime">
+          <time id="screen-date"></time>
+          <span id="screen-weekday"></span>
+          <time id="screen-clock" aria-label="Текущее время" aria-live="off"></time>
+        </div>
+        <img id="school-logo" class="school-logo" src="skillset-logo.png" alt="Логотип школы" width="2172" height="724">
+        <div id="screen-schedule" class="screen-schedule" aria-label="Расписание уроков"></div>
+      </header>
+
+      <section class="birthday-stage">
+        <h1 class="birthday-title" id="birthday-title" hidden>
+          <svg class="birthday-gift-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 10h16v10H4z"></path>
+            <path d="M3 7h18v4H3z"></path>
+            <path d="M12 7v13"></path>
+            <path d="M12 7H8.5a2.5 2.5 0 1 1 2.1-3.85L12 7Z"></path>
+            <path d="M12 7h3.5a2.5 2.5 0 1 0-2.1-3.85L12 7Z"></path>
+          </svg>
+          <span>С днём рождения!</span>
+        </h1>
+        <div id="tv-birthday-list" aria-live="off" aria-label="Информация на экране">
+        <article class="tv-person state-card">
+          <h1>Загружаем именинников…</h1>
+        </article>
+        </div>
+      </section>
+    </main>
+
+    <script src="fixture.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="screen.js?v=59"></script>
+  </body>
+</html>
