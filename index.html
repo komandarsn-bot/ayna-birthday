@@ -6,7 +6,7 @@
     <title>Панель управления - Ayna</title>
     <link rel="icon" href="ayna-favicon-v2.svg" type="image/svg+xml">
     <link rel="stylesheet" href="ayna-ui.css?v=6">
-    <link rel="stylesheet" href="style.css?v=138">
+    <link rel="stylesheet" href="style.css?v=139">
   </head>
 
   <body>
@@ -429,7 +429,6 @@
             <h3>Ученики</h3>
             <div class="birthday-list-actions">
               <button type="button" id="load-students-button" class="secondary-button compact-button">Обновить</button>
-              <button type="button" id="delete-all-students-button" class="delete-button compact-button">Удалить всех</button>
             </div>
           </div>
           <label class="student-roster-search">Поиск ученика
@@ -440,10 +439,12 @@
 
         <section class="birthday-database-group">
           <div class="birthday-list-heading">
+          <div class="birthday-list-footer">
+            <button type="button" id="delete-all-students-button" class="delete-button compact-button">Удалить всех</button>
+          </div>
             <h3>Учителя</h3>
             <div class="birthday-list-actions">
               <button type="button" id="load-teachers-button" class="secondary-button compact-button">Обновить</button>
-              <button type="button" id="delete-all-teachers-button" class="delete-button compact-button">Удалить всех</button>
             </div>
           </div>
           <div id="teachers-list" class="school-person-list"><p>Загрузка…</p></div>
@@ -451,6 +452,9 @@
       </div>
     </section>
 
+          <div class="birthday-list-footer">
+            <button type="button" id="delete-all-teachers-button" class="delete-button compact-button">Удалить всех</button>
+          </div>
     </div>
 
     <div id="publications-panel" role="tabpanel" aria-labelledby="publications-tab" hidden>

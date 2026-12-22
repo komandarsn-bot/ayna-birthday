@@ -2915,13 +2915,25 @@ input[type="file"] {
   box-shadow: none;
 }
 
-#birthdays-panel .birthday-list-heading .delete-button {
+#birthdays-panel .birthday-list-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+#birthdays-panel .birthday-list-footer .delete-button {
+  width: auto;
+  margin: 0;
+  min-height: 36px;
+  padding: 0 11px;
+  font-size: 13px;
+  box-shadow: none;
   border: 1px solid #e8c4c4;
   background: #fff;
   color: #963333;
 }
 
-#birthdays-panel .birthday-list-heading .delete-button:hover {
+#birthdays-panel .birthday-list-footer .delete-button:hover {
   background: #fff2f2;
 }
   #settings-panel .scoring-table tbody td::before { color: #526c66; font-size: 12px; }
