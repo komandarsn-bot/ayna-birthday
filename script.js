@@ -2004,8 +2004,9 @@ function createSchoolPersonRow(person, detail, tableName, reload, showMiddleName
     actions.className = "birthday-list-actions student-row-actions";
     const editButton = document.createElement("button");
     editButton.type = "button";
-    editButton.className = "secondary-button compact-button";
-    editButton.textContent = "Редактировать";
+    editButton.className = "secondary-button compact-button birthday-edit-button";
+    editButton.title = "Редактировать";
+    editButton.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6 4 4M4 20l4-.8L20 7.2a1.4 1.4 0 0 0 0-2l-1.2-1.2a1.4 1.4 0 0 0-2 0L4.8 16 4 20Z"/></svg>';
     editButton.dataset.studentEdit = person.id;
     editButton.setAttribute("aria-label", `Редактировать карточку ${name.textContent}`);
     editButton.addEventListener("click", onEdit);

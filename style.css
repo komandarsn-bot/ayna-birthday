@@ -1622,6 +1622,12 @@ input[type="file"] {
 }
 
 #birthdays-panel .birthday-list-heading .compact-button,
+#birthdays-panel .person-row .birthday-edit-button {
+  width: 40px;
+  flex: 0 0 40px;
+  padding: 0;
+}
+
 #birthdays-panel .person-row .compact-button {
   display: inline-flex;
   align-items: center;
