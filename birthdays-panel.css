@@ -1,0 +1,76 @@
+#app-content #birthdays-panel .birthday-database-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+#app-content #birthdays-panel .birthday-list-heading {
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+#app-content #birthdays-panel .student-roster-search {
+  margin: 0;
+}
+
+#app-content #birthdays-panel .school-person-list {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 360px;
+  margin: 0;
+  padding-inline-end: 6px;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+
+#app-content #birthdays-panel .person-row {
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 9px 0;
+}
+
+#app-content #birthdays-panel .person-row > div:first-child {
+  flex: 1 1 145px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#app-content #birthdays-panel .person-row > .birthday-list-actions,
+#app-content #birthdays-panel .person-row > button {
+  margin-inline-start: auto;
+}
+
+#app-content #birthdays-panel .birthday-list-footer {
+  margin-top: auto;
+  border-top: 1px solid #e0e8e5;
+}
+
+#app-content #birthdays-panel .birthday-database-group button.compact-button {
+  box-sizing: border-box;
+  width: auto;
+  min-width: max-content;
+  max-width: none;
+  min-height: 36px;
+  padding: 0 10px;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+#app-content #birthdays-panel .person-row button.birthday-edit-button {
+  width: 36px;
+  flex: 0 0 36px;
+  padding: 0;
+}
+
+#app-content #birthdays-panel .birthday-database-group button.delete-button {
+  border: 1px solid #e4caca;
+  border-radius: 8px;
+  background: #fff;
+  color: #943a3a;
+}
+
+#app-content #birthdays-panel .birthday-database-group button.delete-button:hover {
+  background: #fff0f0;
+  color: #7e2828;
+}
